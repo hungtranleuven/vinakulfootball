@@ -80,7 +80,8 @@
 
     <!-- Navigation Tabs -->
     <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-0">
-      <button onclick="switchTab('pitch')" id="tab-pitch" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap">Sa bàn & Chia đội</button>
+      <button onclick="switchTab('pitch')" id="tab-pitch" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap">Sa bàn</button>
+      <button onclick="switchTab('divide')" id="tab-divide" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Chia đội</button>
       <button onclick="switchTab('weekly')" id="tab-weekly" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Điểm danh & Trực nhật</button>
       <button onclick="switchTab('members')" id="tab-members" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Thành viên (35)</button>
       <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Cài đặt & Dữ liệu</button>
@@ -176,6 +177,46 @@
             </h3>
             <ul id="listTeamB" class="space-y-1.5 text-xs"></ul>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: CHIA ĐỘI (DRAG & DROP) -->
+    <section id="section-divide" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-800">Chia đội bằng kéo thả</h2>
+          <p class="text-xs text-slate-500">Kéo thả cầu thủ giữa <b>Đội A (Xanh)</b> và <b>Đội B (Đỏ)</b> — màu sắc và danh sách sẽ tự động cập nhật ngay lập tức.</p>
+        </div>
+        <div id="divideActions" class="flex items-center gap-2 flex-wrap">
+          <button onclick="autoDivideTeams()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Chia đội ngẫu nhiên
+          </button>
+          <button onclick="switchTab('pitch')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Xem trên Sa bàn
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Drop Zone Đội A -->
+        <div id="dropZoneA" ondragover="allowDrop(event, 'A')" ondragleave="leaveDrop('A')" ondrop="handleDrop(event, 'A')"
+             class="bg-blue-50/70 rounded-2xl border-2 border-dashed border-blue-300 p-4 min-h-[260px] transition">
+          <h3 class="text-sm font-extrabold text-blue-700 flex items-center justify-between mb-3">
+            <span class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-blue-600 shadow-sm"></span> Đội A (Áo Xanh)</span>
+            <span id="divideCountA" class="text-xs px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold">0</span>
+          </h3>
+          <div id="divideListA" class="space-y-2"></div>
+        </div>
+
+        <!-- Drop Zone Đội B -->
+        <div id="dropZoneB" ondragover="allowDrop(event, 'B')" ondragleave="leaveDrop('B')" ondrop="handleDrop(event, 'B')"
+             class="bg-rose-50/70 rounded-2xl border-2 border-dashed border-rose-300 p-4 min-h-[260px] transition">
+          <h3 class="text-sm font-extrabold text-rose-700 flex items-center justify-between mb-3">
+            <span class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-rose-600 shadow-sm"></span> Đội B (Áo Đỏ)</span>
+            <span id="divideCountB" class="text-xs px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-bold">0</span>
+          </h3>
+          <div id="divideListB" class="space-y-2"></div>
         </div>
       </div>
     </section>
@@ -503,6 +544,7 @@
       const btnLogout = document.getElementById("btnLogout");
       const tabSettings = document.getElementById("tab-settings");
       const pitchActions = document.getElementById("pitchActions");
+      const divideActions = document.getElementById("divideActions");
       const addMemberBox = document.getElementById("addMemberBox");
 
       const membersAdminHint = document.getElementById("membersAdminHint");
@@ -512,6 +554,7 @@
         btnLogout.classList.remove("hidden");
         tabSettings.classList.remove("hidden");
         pitchActions.classList.remove("hidden");
+        if (divideActions) divideActions.classList.remove("hidden");
         addMemberBox.classList.remove("hidden");
         if (membersAdminHint) membersAdminHint.classList.add("hidden");
       } else if (currentRole === "captain") {
@@ -520,6 +563,7 @@
         btnLogout.classList.remove("hidden");
         tabSettings.classList.add("hidden");
         pitchActions.classList.remove("hidden");
+        if (divideActions) divideActions.classList.remove("hidden");
         addMemberBox.classList.add("hidden");
         if (membersAdminHint) membersAdminHint.classList.remove("hidden");
       } else {
@@ -528,6 +572,7 @@
         btnLogout.classList.add("hidden");
         tabSettings.classList.add("hidden");
         pitchActions.classList.add("hidden");
+        if (divideActions) divideActions.classList.add("hidden");
         addMemberBox.classList.add("hidden");
         if (membersAdminHint) membersAdminHint.classList.remove("hidden");
       }
@@ -542,7 +587,7 @@
 
     // Tabs
     function switchTab(tab) {
-      ["pitch", "weekly", "members", "settings"].forEach(t => {
+      ["pitch", "divide", "weekly", "members", "settings"].forEach(t => {
         document.getElementById("section-" + t).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById("tab-" + t);
         if (t === tab) {
@@ -636,6 +681,7 @@
       ensureDefaultPositions(wData);
       saveState();
       renderPitch();
+      renderDivideTab();
     }
 
     function resetFormation() {
@@ -645,6 +691,7 @@
       ensureDefaultPositions(wData);
       saveState();
       renderPitch();
+      renderDivideTab();
     }
 
     function togglePlayerTeam(id) {
@@ -655,6 +702,7 @@
       ensureDefaultPositions(wData);
       saveState();
       renderPitch();
+      renderDivideTab();
     }
 
     function renderPitchContainer(containerId, pitchElId) {
@@ -679,9 +727,9 @@
         node.style.top = pos.y + "%";
         const badgeColor = team === "A" ? "bg-blue-600 border-white" : "bg-rose-600 border-white";
         const jerseyNum = getMemberNumber(id);
-        const badgeText = jerseyNum !== "" ? jerseyNum : name.split(" ").pop().slice(0, 2).toUpperCase();
+        const badgeText = jerseyNum !== "" ? jerseyNum : "";
         node.innerHTML = `
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold ${jerseyNum !== "" ? "text-xs sm:text-sm" : "text-[11px]"} flex items-center justify-center shadow-md">${badgeText}</div>
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md">${badgeText}</div>
           <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${jerseyNum !== "" ? "#" + jerseyNum + " " : ""}${name}</span>
         `;
 
@@ -708,9 +756,12 @@
             window.removeEventListener("mouseup", onUp);
             window.removeEventListener("touchmove", onMove);
             window.removeEventListener("touchend", onUp);
+            // Tự động đổi đội & màu sắc nếu kéo qua vạch giữa sân
+            const posX = wData.positions[id] ? wData.positions[id].x : 50;
+            wData.teams[id] = posX < 50 ? "A" : "B";
             saveState();
-            if (containerId === "fsPitchPlayers") renderPitchContainer("pitchPlayers", "mainPitch");
-            else renderPitchContainer("fsPitchPlayers", "fsPitch");
+            renderPitch();
+            renderDivideTab();
           };
           const onDown = (ev) => {
             if (drawMode && containerId === "fsPitchPlayers") return;
@@ -727,6 +778,81 @@
         }
         container.appendChild(node);
       });
+    }
+
+    // ===== CHIA ĐỘI (KÉO THẢ TỰ ĐỘNG CẬP NHẬT ĐỘI & MÀU) =====
+    let draggedPlayerId = null;
+    function handleDragStart(e, id) {
+      if (!canEditPitch()) { e.preventDefault(); return; }
+      draggedPlayerId = id;
+      e.dataTransfer.setData("text/plain", id);
+      e.dataTransfer.effectAllowed = "move";
+    }
+    function allowDrop(e, team) {
+      if (!canEditPitch()) return;
+      e.preventDefault();
+      const zone = document.getElementById(team === "A" ? "dropZoneA" : "dropZoneB");
+      if (zone) zone.classList.add(team === "A" ? "bg-blue-100" : "bg-rose-100", "scale-[1.01]");
+    }
+    function leaveDrop(team) {
+      const zone = document.getElementById(team === "A" ? "dropZoneA" : "dropZoneB");
+      if (zone) zone.classList.remove("bg-blue-100", "bg-rose-100", "scale-[1.01]");
+    }
+    function handleDrop(e, targetTeam) {
+      e.preventDefault();
+      leaveDrop("A");
+      leaveDrop("B");
+      if (!canEditPitch()) return;
+      const id = e.dataTransfer.getData("text/plain") || draggedPlayerId;
+      if (!id) return;
+      const wData = state.weeks[currentWeek];
+      if (wData.teams[id] !== targetTeam) {
+        wData.teams[id] = targetTeam;
+        delete wData.positions[id];
+        ensureDefaultPositions(wData);
+        saveState();
+        renderPitch();
+        renderDivideTab();
+      }
+      draggedPlayerId = null;
+    }
+
+    function renderDivideTab() {
+      const wData = state.weeks[currentWeek];
+      ensureDefaultPositions(wData);
+      const teamA = wData.going.filter(id => wData.teams[id] === "A");
+      const teamB = wData.going.filter(id => wData.teams[id] === "B");
+      const limit = wData.pitchMode || 8;
+      const elA = document.getElementById("divideListA");
+      const elB = document.getElementById("divideListB");
+      const cntA = document.getElementById("divideCountA");
+      const cntB = document.getElementById("divideCountB");
+      if (!elA || !elB) return;
+      cntA.textContent = teamA.length;
+      cntB.textContent = teamB.length;
+
+      const mkCard = (id, idx, team) => {
+        const isA = team === "A";
+        const name = getMemberName(id);
+        const num = getMemberNumber(id);
+        const isSub = idx >= limit;
+        const circleClass = isA ? "bg-blue-600" : "bg-rose-600";
+        const borderClass = isA ? "border-blue-200 hover:border-blue-400" : "border-rose-200 hover:border-rose-400";
+        const subBadge = isSub ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Dự bị</span>` : "";
+        return `
+          <div draggable="${canEditPitch()}" ondragstart="handleDragStart(event, '${id}')"
+               class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border ${borderClass} shadow-sm ${canEditPitch() ? "cursor-grab active:cursor-grabbing" : "cursor-default"}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-7 h-7 rounded-full ${circleClass} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">${num}</div>
+              <span class="text-sm font-semibold text-slate-800 truncate">${name}${subBadge}</span>
+            </div>
+            ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${isA ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-blue-50 text-blue-700 hover:bg-blue-100"} shrink-0">→ Đội ${isA ? "B" : "A"}</button>` : ""}
+          </div>
+        `;
+      };
+
+      elA.innerHTML = teamA.map((id, i) => mkCard(id, i, "A")).join("") || '<div class="text-xs text-blue-400 italic py-4 text-center">Kéo cầu thủ vào đây</div>';
+      elB.innerHTML = teamB.map((id, i) => mkCard(id, i, "B")).join("") || '<div class="text-xs text-rose-400 italic py-4 text-center">Kéo cầu thủ vào đây</div>';
     }
 
     function renderPitch() {
@@ -1098,6 +1224,7 @@
     function renderAll() {
       renderSummary();
       renderPitch();
+      renderDivideTab();
       renderWeekly();
       renderMembers();
       if (window.lucide) lucide.createIcons();
