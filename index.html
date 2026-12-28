@@ -287,6 +287,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           <select id="statsSortSelect" onchange="renderStats()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white text-slate-700">
             <option value="goals">Sắp xếp: Vua phá lưới</option>
+            <option value="assists">Sắp xếp: Vua kiến tạo</option>
             <option value="wins">Sắp xếp: Số trận thắng</option>
             <option value="going">Sắp xếp: Chuyên cần (đi đá)</option>
             <option value="duty">Sắp xếp: Trực nhật</option>
@@ -308,11 +309,16 @@
                 <th class="px-3 py-3 w-10 text-center">#</th>
                 <th class="px-3 py-3">Cầu thủ</th>
                 <th class="px-3 py-3 text-center">Bàn thắng</th>
+                <th class="px-3 py-3 text-center">Kiến tạo</th>
                 <th class="px-3 py-3 text-center">Đi đá</th>
                 <th class="px-3 py-3 text-center">Trận thắng</th>
                 <th class="px-3 py-3 text-center">Trực nhật</th>
                 <th class="px-3 py-3 text-center stats-admin-col hidden">Bùng kèo</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Đá đột xuất</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Cãi nhau</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Chặt chém</th>
                 <th class="px-3 py-3 text-center stats-admin-col hidden">Quên trực</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Thuê sân (5E)</th>
                 <th class="px-3 py-3 text-center stats-admin-col hidden">Quỹ năm 2027 (Tới T<span id="statsCurrMonthLabel">1</span>)</th>
               </tr>
             </thead>
@@ -321,13 +327,12 @@
         </div>
       </div>
 
-      <!-- Fund Legend -->
+      <!-- Fund & Sportcard Legend -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center gap-4 text-xs">
-        <span class="font-bold text-slate-700">Chú thích màu vòng tròn trên Sa bàn & Chia đội:</span>
-        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-sm inline-block"></span> Đội A (Đã đóng quỹ đủ)</span>
-        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white border-dashed shadow-sm inline-block"></span> Đội A (Chưa đóng quỹ tháng hiện tại)</span>
-        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white shadow-sm inline-block"></span> Đội B (Đã đóng quỹ đủ)</span>
-        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white border-dashed shadow-sm inline-block"></span> Đội B (Chưa đóng quỹ tháng hiện tại)</span>
+        <span class="font-bold text-slate-700">Chú thích vòng tròn trên Sa bàn & Chia đội:</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-sm inline-block"></span> Viền trắng: Có thẻ Sportcard</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-slate-900 shadow-sm inline-block"></span> Viền đen: Chưa có thẻ Sportcard</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white border-dashed shadow-sm inline-block"></span> Nét đứt: Chưa đóng quỹ tháng hiện tại</span>
       </div>
     </section>
 
@@ -350,6 +355,10 @@
             <option value="">VT 3</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
           </select>
           <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." onkeydown="if(event.key==='Enter') addMember()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer select-none" title="Thành viên đã có thẻ Sportcard (viền trắng) hay chưa (viền đen)">
+            <input id="newMemberSportcardInput" type="checkbox" class="accent-emerald-600 w-3.5 h-3.5" checked />
+            Sportcard
+          </label>
           <button onclick="addMember()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1">
             <i data-lucide="plus" class="w-4 h-4"></i> Thêm
           </button>
@@ -789,16 +798,17 @@
       const currMonth = getCurrentWeekMonth();
       return paidMonths < currMonth;
     }
+    function hasSportcard(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return false;
+      return !!m.sportcard;
+    }
     function getTeamCircleClass(team, id) {
       const unpaid = isFundUnpaid(id);
-      if (team === "A") {
-        return unpaid
-          ? "bg-blue-600 text-white border-white border-dashed"
-          : "bg-blue-600 text-white border-white";
-      }
-      return unpaid
-        ? "bg-rose-600 text-white border-white border-dashed"
-        : "bg-rose-600 text-white border-white";
+      const borderColor = hasSportcard(id) ? "border-white" : "border-slate-900";
+      const borderStyle = unpaid ? "border-dashed" : "";
+      const bgColor = team === "A" ? "bg-blue-600" : "bg-rose-600";
+      return `${bgColor} text-white ${borderColor} ${borderStyle}`.trim();
     }
     function getMemberName(id) {
       const m = state.members.find(x => x.id === id);
@@ -1098,7 +1108,7 @@
         const jerseyNum = getMemberNumber(id);
         const badgeText = jerseyNum !== "" ? jerseyNum : "";
         node.innerHTML = `
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md" ${isFundUnpaid(id) ? 'title="Chưa đóng quỹ tháng này"' : ''}>${badgeText}</div>
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md" title="${hasSportcard(id) ? 'Có thẻ Sportcard (viền trắng)' : 'Không có thẻ Sportcard (viền đen)'}${isFundUnpaid(id) ? ' • Chưa đóng quỹ tháng này' : ''}">${badgeText}</div>
           <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${getMemberPos(id) ? `<span class="text-amber-300 mr-0.5">${getMemberPos(id)}</span> ` : ""}${jerseyNum !== "" ? "#" + jerseyNum + " " : ""}${name}</span>
         `;
 
@@ -1592,17 +1602,21 @@
       const p3 = (document.getElementById("newMemberPos3Input")?.value || "").trim().toUpperCase();
       const name = inp.value.trim();
       const number = numInp ? numInp.value.trim() : "";
+      const scInp = document.getElementById("newMemberSportcardInput");
+      const sportcard = scInp ? scInp.checked : false;
       if (!name) return;
       const positions = [p1, p2, p3].filter(Boolean);
       state.members.push({
         id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         name,
         number,
+        sportcard,
         position: positions[0] || "",
         positions
       });
       inp.value = "";
       if (numInp) numInp.value = "";
+      if (scInp) scInp.checked = true;
       ["newMemberPos1Input", "newMemberPos2Input", "newMemberPos3Input"].forEach(elId => {
         const el = document.getElementById(elId);
         if (el) el.value = "";
@@ -1654,6 +1668,14 @@
       const next = prompt(`Nhập số áo cho "${m.name}" (0-99, để trống để xóa số):`, current);
       if (next === null) return;
       m.number = next.trim();
+      saveState();
+      renderAll();
+    }
+    function toggleMemberSportcard(id) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      m.sportcard = !m.sportcard;
       saveState();
       renderAll();
     }
@@ -1728,19 +1750,25 @@
       }
       document.getElementById("membersGrid").innerHTML = state.members.map((m, idx) => {
         const hasNum = m.number !== undefined && m.number !== null && String(m.number).trim() !== "";
+        const scBorder = m.sportcard ? "border-2 border-white ring-1 ring-slate-300" : "border-2 border-slate-900";
         const numBadge = hasNum
-          ? `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-emerald-700 text-white text-xs font-extrabold mr-1.5">${m.number}</span>`
-          : `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-slate-200 text-slate-500 text-[10px] font-bold mr-1.5">--</span>`;
+          ? `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-emerald-700 text-white ${scBorder} text-xs font-extrabold mr-1.5 shadow-sm" title="${m.sportcard ? 'Có thẻ Sportcard' : 'Chưa có thẻ Sportcard'}">${m.number}</span>`
+          : `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-slate-200 text-slate-600 ${scBorder} text-[10px] font-bold mr-1.5 shadow-sm" title="${m.sportcard ? 'Có thẻ Sportcard' : 'Chưa có thẻ Sportcard'}">--</span>`;
+        const scBadge = m.sportcard
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[9px] font-bold shrink-0">SC</span>`
+          : `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] font-bold shrink-0">No SC</span>`;
         return `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
           <div class="flex items-center min-w-0">
             <span class="text-xs text-slate-400 mr-1.5 shrink-0">${idx+1}.</span>
             ${numBadge}
             <span class="text-sm font-semibold text-slate-800 truncate">${m.name}</span>
+            ${scBadge}
             ${getMemberPositions(m.id).map((p, i) => `<span class="ml-1 px-1.5 py-0.5 rounded border text-[9px] font-extrabold shrink-0 ${i === 0 ? getPosBadgeClass(p) : "bg-slate-100 text-slate-600 border-slate-200"}" title="Ưu tiên ${i+1}">${p}</span>`).join("")}
           </div>
           ${currentRole === "admin" ? `
             <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleMemberSportcard('${m.id}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${m.sportcard ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' : 'bg-slate-900 text-white border-slate-900 hover:bg-slate-700'}" title="Bật/Tắt thẻ Sportcard">${m.sportcard ? 'Có SC' : 'Chưa SC'}</button>
               <button onclick="setMemberPos('${m.id}')" class="text-amber-700 hover:text-amber-900 text-xs font-bold">Vị trí</button>
               <button onclick="setMemberNumber('${m.id}')" class="text-emerald-700 hover:text-emerald-900 text-xs font-bold">Số</button>
               <button onclick="editMember('${m.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-bold">Sửa</button>
@@ -1818,8 +1846,13 @@
       if (wData.scoreA === undefined) wData.scoreA = "";
       if (wData.scoreB === undefined) wData.scoreB = "";
       if (!wData.goals) wData.goals = {};
+      if (!wData.assists) wData.assists = {};
       if (!wData.noShow) wData.noShow = [];
+      if (!wData.walkIn) wData.walkIn = [];
+      if (!wData.arguing) wData.arguing = [];
+      if (!wData.roughPlay) wData.roughPlay = [];
       if (!wData.missedDuty) wData.missedDuty = [];
+      if (!wData.pitchFee) wData.pitchFee = [];
     }
     function saveMatchScore() {
       if (currentRole !== "admin") return;
@@ -1843,6 +1876,17 @@
       saveState();
       renderStats();
     }
+    function changeAssist(id, delta) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      const cur = Number(wData.assists[id] || 0);
+      const next = Math.max(0, cur + delta);
+      if (next === 0) delete wData.assists[id];
+      else wData.assists[id] = next;
+      saveState();
+      renderStats();
+    }
     function toggleNoShow(id) {
       if (currentRole !== "admin") return;
       const wData = state.weeks[currentWeek];
@@ -1852,12 +1896,48 @@
       saveState();
       renderStats();
     }
+    function toggleWalkIn(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.walkIn.includes(id)) wData.walkIn = wData.walkIn.filter(x => x !== id);
+      else wData.walkIn.push(id);
+      saveState();
+      renderStats();
+    }
+    function toggleArguing(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.arguing.includes(id)) wData.arguing = wData.arguing.filter(x => x !== id);
+      else wData.arguing.push(id);
+      saveState();
+      renderStats();
+    }
+    function toggleRoughPlay(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.roughPlay.includes(id)) wData.roughPlay = wData.roughPlay.filter(x => x !== id);
+      else wData.roughPlay.push(id);
+      saveState();
+      renderStats();
+    }
     function toggleMissedDuty(id) {
       if (currentRole !== "admin") return;
       const wData = state.weeks[currentWeek];
       ensureWeekStats(wData);
       if (wData.missedDuty.includes(id)) wData.missedDuty = wData.missedDuty.filter(x => x !== id);
       else wData.missedDuty.push(id);
+      saveState();
+      renderStats();
+    }
+    function togglePitchFee(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.pitchFee.includes(id)) wData.pitchFee = wData.pitchFee.filter(x => x !== id);
+      else wData.pitchFee.push(id);
       saveState();
       renderStats();
     }
@@ -1915,25 +1995,45 @@
         } else {
           listEl.innerHTML = weekIds.map(id => {
             const goals = Number(wData.goals[id] || 0);
+            const assists = Number(wData.assists[id] || 0);
             const isDuty = (wData.duty || []).includes(id);
             const isGoing = (wData.going || []).includes(id);
             const isNoShow = (wData.noShow || []).includes(id);
+            const isWalkIn = (wData.walkIn || []).includes(id);
+            const isArguing = (wData.arguing || []).includes(id);
+            const isRoughPlay = (wData.roughPlay || []).includes(id);
             const isMissed = (wData.missedDuty || []).includes(id);
+            const isPitchFeePaid = (wData.pitchFee || []).includes(id);
+            const scTag = hasSportcard(id)
+              ? `<span class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[9px] font-bold" title="Có thẻ Sportcard">SC</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] font-bold" title="Chưa có thẻ Sportcard">No SC</span>`;
             const team = wData.teams[id] || "";
             return `
               <div class="flex flex-col gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-slate-800 truncate">${getMemberName(id)} ${team ? `<span class="text-[10px] px-1 py-0.5 rounded ${team==="A"?"bg-blue-100 text-blue-700":"bg-rose-100 text-rose-700"}">Đội ${team}</span>` : ""}</span>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <span class="text-[10px] text-slate-500">Bàn:</span>
-                    <button onclick="changeGoal('${id}', -1)" class="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
-                    <span class="w-5 text-center font-extrabold text-emerald-700">${goals}</span>
-                    <button onclick="changeGoal('${id}', 1)" class="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold">+</button>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-bold text-slate-800 truncate flex items-center gap-1">${getMemberName(id)} ${scTag} ${team ? `<span class="text-[10px] px-1 py-0.5 rounded ${team==="A"?"bg-blue-100 text-blue-700":"bg-rose-100 text-rose-700"}">Đội ${team}</span>` : ""}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-slate-500">Bàn:</span>
+                      <button onclick="changeGoal('${id}', -1)" class="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                      <span class="w-4 text-center font-extrabold text-emerald-700">${goals}</span>
+                      <button onclick="changeGoal('${id}', 1)" class="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold">+</button>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[10px] text-slate-500">KT:</span>
+                      <button onclick="changeAssist('${id}', -1)" class="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                      <span class="w-4 text-center font-extrabold text-indigo-700">${assists}</span>
+                      <button onclick="changeAssist('${id}', 1)" class="w-5 h-5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold">+</button>
+                    </div>
                   </div>
                 </div>
-                <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex flex-col gap-1">
                   ${isGoing ? `<label class="inline-flex items-center gap-1 cursor-pointer text-rose-700"><input type="checkbox" class="accent-rose-600" ${isNoShow ? "checked" : ""} onchange="toggleNoShow('${id}')" /> Đăng ký mà vắng</label>` : ""}
+                  <label class="inline-flex items-center gap-1 cursor-pointer text-sky-700"><input type="checkbox" class="accent-sky-600" ${isWalkIn ? "checked" : ""} onchange="toggleWalkIn('${id}')" /> Không đăng ký mà đi đá</label>
+                  <label class="inline-flex items-center gap-1 cursor-pointer text-orange-700"><input type="checkbox" class="accent-orange-600" ${isArguing ? "checked" : ""} onchange="toggleArguing('${id}')" /> Cãi nhau trên sân</label>
+                  <label class="inline-flex items-center gap-1 cursor-pointer text-red-700"><input type="checkbox" class="accent-red-600" ${isRoughPlay ? "checked" : ""} onchange="toggleRoughPlay('${id}')" /> Chặt chém trên sân</label>
                   ${isDuty ? `<label class="inline-flex items-center gap-1 cursor-pointer text-amber-700"><input type="checkbox" class="accent-amber-600" ${isMissed ? "checked" : ""} onchange="toggleMissedDuty('${id}')" /> Quên trực nhật</label>` : ""}
+                  <label class="inline-flex items-center gap-1 cursor-pointer font-semibold ${isPitchFeePaid ? 'text-emerald-700' : 'text-slate-600'}"><input type="checkbox" class="accent-emerald-600" ${isPitchFeePaid ? "checked" : ""} onchange="togglePitchFee('${id}')" /> Đóng tiền thuê sân 5E</label>
                 </div>
               </div>
             `;
@@ -1944,7 +2044,7 @@
       // Tính bảng tổng hợp 52 tuần
       const totals = {};
       state.members.forEach(m => {
-        totals[m.id] = { id: m.id, name: m.name, num: getMemberNumber(m.id), goals: 0, going: 0, wins: 0, duty: 0, noShow: 0, missedDuty: 0, fund: m.fund || null };
+        totals[m.id] = { id: m.id, name: m.name, num: getMemberNumber(m.id), goals: 0, assists: 0, going: 0, wins: 0, duty: 0, noShow: 0, walkIn: 0, arguing: 0, roughPlay: 0, missedDuty: 0, pitchFee: 0, fund: m.fund || null };
       });
       Object.values(state.weeks).forEach(w => {
         if (!w) return;
@@ -1965,11 +2065,28 @@
             if (totals[id]) totals[id].goals += Number(g || 0);
           });
         }
+        if (w.assists) {
+          Object.entries(w.assists).forEach(([id, a]) => {
+            if (totals[id]) totals[id].assists += Number(a || 0);
+          });
+        }
         (w.noShow || []).forEach(id => {
           if (totals[id]) totals[id].noShow++;
         });
+        (w.walkIn || []).forEach(id => {
+          if (totals[id]) totals[id].walkIn++;
+        });
+        (w.arguing || []).forEach(id => {
+          if (totals[id]) totals[id].arguing++;
+        });
+        (w.roughPlay || []).forEach(id => {
+          if (totals[id]) totals[id].roughPlay++;
+        });
         (w.missedDuty || []).forEach(id => {
           if (totals[id]) totals[id].missedDuty++;
+        });
+        (w.pitchFee || []).forEach(id => {
+          if (totals[id]) totals[id].pitchFee++;
         });
       });
 
@@ -2003,12 +2120,17 @@
             <td class="px-3 py-2 text-center text-slate-400 font-semibold">${idx + 1}</td>
             <td class="px-3 py-2 font-semibold text-slate-800">${r.num !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold">#${r.num}</span>` : ""}${r.name}</td>
             <td class="px-3 py-2 text-center font-extrabold text-emerald-700">${r.goals}</td>
+            <td class="px-3 py-2 text-center font-extrabold text-indigo-700">${r.assists}</td>
             <td class="px-3 py-2 text-center font-semibold text-slate-700">${r.going}</td>
             <td class="px-3 py-2 text-center font-semibold text-blue-700">${r.wins}</td>
             <td class="px-3 py-2 text-center font-semibold text-amber-700">${r.duty}</td>
             ${isAdmin ? `
               <td class="px-3 py-2 text-center font-bold ${r.noShow ? "text-rose-600" : "text-slate-300"}">${r.noShow}</td>
+              <td class="px-3 py-2 text-center font-bold ${r.walkIn ? "text-sky-600" : "text-slate-300"}">${r.walkIn}</td>
+              <td class="px-3 py-2 text-center font-bold ${r.arguing ? "text-orange-600" : "text-slate-300"}">${r.arguing}</td>
+              <td class="px-3 py-2 text-center font-bold ${r.roughPlay ? "text-red-600" : "text-slate-300"}">${r.roughPlay}</td>
               <td class="px-3 py-2 text-center font-bold ${r.missedDuty ? "text-amber-600" : "text-slate-300"}">${r.missedDuty}</td>
+              <td class="px-3 py-2 text-center font-bold ${r.pitchFee ? "text-emerald-700" : "text-slate-300"}">${r.pitchFee}</td>
               ${fundHtml}
             ` : ""}
           </tr>
@@ -2016,10 +2138,10 @@
       }).join("");
     }
     function exportStatsCSV() {
-      const header = ["Thành viên", "Bàn thắng", "Đi đá", "Trận thắng", "Trực nhật", "Bùng kèo", "Quên trực", "Hình thức quỹ", "Trạng thái quỹ"];
+      const header = ["Thành viên", "Bàn thắng", "Kiến tạo", "Đi đá", "Trận thắng", "Trực nhật", "Bùng kèo", "Không ĐK mà đá", "Cãi nhau trên sân", "Chặt chém trên sân", "Quên trực", "Đóng tiền sân 5E", "Hình thức quỹ", "Trạng thái quỹ"];
       const totals = {};
       state.members.forEach(m => {
-        totals[m.id] = { id: m.id, name: m.name, goals: 0, going: 0, wins: 0, duty: 0, noShow: 0, missedDuty: 0, fund: m.fund || { mode: "year", paidYear: false, paidMonths: 0 } };
+        totals[m.id] = { id: m.id, name: m.name, goals: 0, assists: 0, going: 0, wins: 0, duty: 0, noShow: 0, walkIn: 0, arguing: 0, roughPlay: 0, missedDuty: 0, pitchFee: 0, fund: m.fund || { mode: "year", paidYear: false, paidMonths: 0 } };
       });
       Object.values(state.weeks).forEach(w => {
         if (!w) return;
@@ -2033,11 +2155,16 @@
         });
         (w.duty || []).forEach(id => { if (totals[id]) totals[id].duty++; });
         if (w.goals) Object.entries(w.goals).forEach(([id, g]) => { if (totals[id]) totals[id].goals += Number(g || 0); });
+        if (w.assists) Object.entries(w.assists).forEach(([id, a]) => { if (totals[id]) totals[id].assists += Number(a || 0); });
         (w.noShow || []).forEach(id => { if (totals[id]) totals[id].noShow++; });
+        (w.walkIn || []).forEach(id => { if (totals[id]) totals[id].walkIn++; });
+        (w.arguing || []).forEach(id => { if (totals[id]) totals[id].arguing++; });
+        (w.roughPlay || []).forEach(id => { if (totals[id]) totals[id].roughPlay++; });
         (w.missedDuty || []).forEach(id => { if (totals[id]) totals[id].missedDuty++; });
+        (w.pitchFee || []).forEach(id => { if (totals[id]) totals[id].pitchFee++; });
       });
       const rows = [header, ...Object.values(totals).map(r => [
-        r.name, r.goals, r.going, r.wins, r.duty, r.noShow, r.missedDuty,
+        r.name, r.goals, r.assists, r.going, r.wins, r.duty, r.noShow, r.walkIn, r.arguing, r.roughPlay, r.missedDuty, r.pitchFee,
         r.fund.mode === "month" ? "Theo tháng" : "Theo năm",
         r.fund.mode === "month" ? `${r.fund.paidMonths || 0}/12 tháng` : (r.fund.paidYear ? "Đã đóng đủ" : "Chưa đóng")
       ])];
@@ -2063,10 +2190,14 @@
           name: m.name,
           num: getMemberNumber(m.id),
           goals: 0,
+          assists: 0,
           going: 0,
           wins: 0,
           duty: 0,
           noShow: 0,
+          walkIn: 0,
+          arguing: 0,
+          roughPlay: 0,
           missedDuty: 0,
           fund: m.fund || { mode: "year", paidYear: false, paidMonths: 0 }
         };
@@ -2075,7 +2206,7 @@
       const detailRows = [[
         "Tuần", "Khoảng ngày", "Tỉ số A", "Tỉ số B", "Thành viên",
         "Số áo", "Vị trí", "Đội", "Đi đá (1/0)", "Trận thắng (1/0)",
-        "Bàn thắng", "Trực nhật (1/0)", "Bùng kèo (1/0)", "Quên trực (1/0)"
+        "Bàn thắng", "Kiến tạo", "Trực nhật (1/0)", "Bùng kèo (1/0)", "Không ĐK mà đá (1/0)", "Cãi nhau trên sân (1/0)", "Chặt chém trên sân (1/0)", "Quên trực (1/0)"
       ]];
 
       WEEKS.forEach((wLabel, idx) => {
@@ -2089,9 +2220,13 @@
         const goingSet = new Set(w.going || []);
         const dutySet = new Set(w.duty || []);
         const noShowSet = new Set(w.noShow || []);
+        const walkInSet = new Set(w.walkIn || []);
+        const arguingSet = new Set(w.arguing || []);
+        const roughPlaySet = new Set(w.roughPlay || []);
         const missedSet = new Set(w.missedDuty || []);
         const goalsMap = w.goals || {};
-        const weekIds = Array.from(new Set([...goingSet, ...dutySet, ...Object.keys(goalsMap)]));
+        const assistsMap = w.assists || {};
+        const weekIds = Array.from(new Set([...goingSet, ...dutySet, ...Object.keys(goalsMap), ...Object.keys(assistsMap)]));
 
         const datePart = wLabel.includes(" (") ? wLabel.split(" (")[1].replace(")", "") : "";
 
@@ -2101,8 +2236,12 @@
           const isGoing = goingSet.has(id) ? 1 : 0;
           const isDuty = dutySet.has(id) ? 1 : 0;
           const isNoShow = noShowSet.has(id) ? 1 : 0;
+          const isWalkIn = walkInSet.has(id) ? 1 : 0;
+          const isArguing = arguingSet.has(id) ? 1 : 0;
+          const isRoughPlay = roughPlaySet.has(id) ? 1 : 0;
           const isMissed = missedSet.has(id) ? 1 : 0;
           const g = Number(goalsMap[id] || 0);
+          const a = Number(assistsMap[id] || 0);
           const team = (w.teams && w.teams[id]) ? w.teams[id] : "";
           const isWin = (isGoing && winTeam && team === winTeam) ? 1 : 0;
 
@@ -2111,8 +2250,12 @@
             if (isWin) totals[id].wins++;
             if (isDuty) totals[id].duty++;
             if (isNoShow) totals[id].noShow++;
+            if (isWalkIn) totals[id].walkIn++;
+            if (isArguing) totals[id].arguing++;
+            if (isRoughPlay) totals[id].roughPlay++;
             if (isMissed) totals[id].missedDuty++;
             totals[id].goals += g;
+            totals[id].assists += a;
           }
 
           detailRows.push([
@@ -2127,16 +2270,20 @@
             isGoing,
             isWin,
             g,
+            a,
             isDuty,
             isNoShow,
+            isWalkIn,
+            isArguing,
+            isRoughPlay,
             isMissed
           ]);
         });
       });
 
       const summaryRows = [[
-        "STT", "Thành viên", "Số áo", "Bàn thắng", "Đi đá", "Trận thắng",
-        "Trực nhật", "Bùng kèo", "Quên trực", "Hình thức quỹ", "Trạng thái quỹ"
+        "STT", "Thành viên", "Số áo", "Bàn thắng", "Kiến tạo", "Đi đá", "Trận thắng",
+        "Trực nhật", "Bùng kèo", "Không ĐK mà đá", "Cãi nhau trên sân", "Chặt chém trên sân", "Quên trực", "Hình thức quỹ", "Trạng thái quỹ"
       ]];
       Object.values(totals).forEach((r, idx) => {
         summaryRows.push([
@@ -2144,10 +2291,14 @@
           r.name,
           r.num,
           r.goals,
+          r.assists,
           r.going,
           r.wins,
           r.duty,
           r.noShow,
+          r.walkIn,
+          r.arguing,
+          r.roughPlay,
           r.missedDuty,
           r.fund.mode === "month" ? "Theo tháng" : "Theo năm",
           r.fund.mode === "month" ? `${r.fund.paidMonths || 0}/12 tháng` : (r.fund.paidYear ? "Đã đóng đủ" : "Chưa đóng")
