@@ -1,0 +1,999 @@
+index.html
+100%
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vinakul 2027 - Quản lý Đội bóng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .pitch-bg {
+      background:
+        linear-gradient(to right, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.06) 50%, transparent 50%, transparent 100%),
+        repeating-linear-gradient(to right, #1f7a3d 0px, #1f7a3d 48px, #238644 48px, #238644 96px);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .player-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: box-shadow 0.15s ease;
+    }
+    .player-node.dragging {
+      z-index: 50;
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.45);
+    }
+    #tacticsFullscreenModal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #0f172a;
+      display: none;
+      flex-direction: column;
+    }
+    #tacticsFullscreenModal.active {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-emerald-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-emerald-950 font-extrabold flex items-center justify-center shadow">
+          VK
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold leading-tight tracking-tight">Vinakul 2027</h1>
+          <p class="text-xs text-emerald-200 flex items-center gap-2">
+            <span>Quản lý đội bóng & Sa bàn</span>
+            <span id="syncStatus" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-800 text-[11px] font-medium">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Đang đồng bộ...
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="roleBadge" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-xs font-semibold border border-emerald-700">
+          Chế độ: Thành viên (Chỉ xem)
+        </span>
+        <button id="btnLogin" onclick="openLoginModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập
+        </button>
+        <button id="btnLogout" onclick="logout()" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Đăng xuất
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-0">
+      <button onclick="switchTab('pitch')" id="tab-pitch" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap">Sa bàn & Chia đội</button>
+      <button onclick="switchTab('weekly')" id="tab-weekly" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Điểm danh & Trực nhật</button>
+      <button onclick="switchTab('members')" id="tab-members" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Thành viên (35)</button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Cài đặt & Dữ liệu</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- Week Selector Bar -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button onclick="changeWeek(-1)" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <select id="weekSelect" onchange="selectWeek(parseInt(this.value))" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
+        <button onclick="changeWeek(1)" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-semibold flex-wrap">
+        <span class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+          Đi đá: <b id="summaryGoing">0</b> người
+        </span>
+        <span class="px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+          Trực nhật: <b id="summaryDuty">Chưa chọn</b>
+        </span>
+        <button onclick="syncNow()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại từ Sheet
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 1: PITCH & TEAMS -->
+    <section id="section-pitch" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold text-slate-500 uppercase">Chế độ sân:</span>
+          <button id="btnMode7" onclick="setPitchMode(7)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 7</button>
+          <button id="btnMode8" onclick="setPitchMode(8)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white">Sân 8</button>
+          <button onclick="openTacticsFullscreen()" class="ml-2 px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-emerald-950 flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i> Chiến thuật (Full)
+          </button>
+        </div>
+
+        <div id="pitchActions" class="flex items-center gap-2 flex-wrap">
+          <button onclick="autoDivideTeams()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Chia đội ngẫu nhiên
+          </button>
+          <button onclick="resetFormation()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Xếp lại đội hình
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <!-- Pitch Container -->
+        <div class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+          <div id="mainPitch" class="pitch-bg w-full aspect-[16/10] rounded-xl border-2 border-white shadow-inner">
+            <!-- Field markings SVG -->
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 625" preserveAspectRatio="none">
+              <rect x="18" y="18" width="964" height="589" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <line x1="500" y1="18" x2="500" y2="607" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <circle cx="500" cy="312.5" r="78" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <circle cx="500" cy="312.5" r="6" fill="rgba(255,255,255,0.9)" />
+              <rect x="18" y="140" width="145" height="345" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <rect x="18" y="220" width="58" height="185" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <rect x="837" y="140" width="145" height="345" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+              <rect x="924" y="220" width="58" height="185" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+            </svg>
+            <div id="pitchPlayers" class="absolute inset-0"></div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2 flex items-center justify-between">
+            <span>Mẹo: Kéo thả cầu thủ để bố trí vị trí. Tài khoản <b>Chia đội</b> hoặc <b>Admin</b> mới kéo thả được.</span>
+            <span class="font-semibold text-emerald-700" id="pitchCountLabel">Đội A: 0 | Đội B: 0</span>
+          </p>
+        </div>
+
+        <!-- Team Lists Sidebar -->
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-blue-200 p-4">
+            <h3 class="text-sm font-extrabold text-blue-700 flex items-center justify-between mb-2">
+              <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-600"></span> Đội A</span>
+              <span id="countTeamA" class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">0</span>
+            </h3>
+            <ul id="listTeamA" class="space-y-1.5 text-xs"></ul>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-rose-200 p-4">
+            <h3 class="text-sm font-extrabold text-rose-700 flex items-center justify-between mb-2">
+              <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-600"></span> Đội B</span>
+              <span id="countTeamB" class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">0</span>
+            </h3>
+            <ul id="listTeamB" class="space-y-1.5 text-xs"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WEEKLY ATTENDANCE & DUTY -->
+    <section id="section-weekly" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-800">Điểm danh & Phân công Trực nhật</h2>
+          <p class="text-xs text-slate-500">Chỉ <b>Admin</b> mới có quyền chỉnh sửa điểm danh và lịch trực nhật.</p>
+        </div>
+        <button onclick="exportDutyCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Xuất CSV Trực nhật 52 tuần
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 w-12 text-center">#</th>
+                <th class="px-4 py-3">Thành viên</th>
+                <th class="px-4 py-3 text-center">Đi đá tuần này</th>
+                <th class="px-4 py-3 text-center">Trực nhật tuần này</th>
+                <th class="px-4 py-3 text-center">Số lần trực (2027)</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEMBERS -->
+    <section id="section-members" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-800">Danh sách thành viên Vinakul 2027</h2>
+          <p class="text-xs text-slate-500">Hiện có <b id="totalMembersCount">0</b> thành viên.</p>
+        </div>
+        <div id="addMemberBox" class="flex items-center gap-2">
+          <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          <button onclick="addMember()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="plus" class="w-4 h-4"></i> Thêm
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div id="membersGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS (ADMIN ONLY) -->
+    <section id="section-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4 text-amber-500"></i> Quản lý mật khẩu
+          </h2>
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-600">Mật khẩu Tài khoản Chia đội</label>
+            <div class="flex gap-2">
+              <input id="inputCaptainPass" type="text" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <button onclick="updatePassword('captain')" class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-bold">Lưu</button>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-600">Mật khẩu Admin (Toàn quyền)</label>
+            <div class="flex gap-2">
+              <input id="inputAdminPass" type="text" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <button onclick="updatePassword('admin')" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Lưu</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-emerald-600"></i> Sao lưu & Đồng bộ Google Sheets
+          </h2>
+          <p class="text-xs text-slate-500">Dữ liệu tự động lưu vào Google Sheets của đội. Bạn cũng có thể sao lưu/khôi phục file JSON thủ công.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportJSON()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">Xuất file JSON</button>
+            <label class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold cursor-pointer">
+              Nhập file JSON
+              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- LOGIN MODAL -->
+  <div id="loginModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">Đăng nhập quản trị</h3>
+        <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Nhập mật khẩu <b>Chia đội</b> hoặc <b>Admin</b> để mở khóa chỉnh sửa.</p>
+      <input id="loginPasswordInput" type="password" placeholder="Nhập mật khẩu..." onkeydown="if(event.key==='Enter') submitLogin()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+      <p id="loginError" class="text-xs text-rose-600 font-semibold hidden">Mật khẩu không chính xác!</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeLoginModal()" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Hủy</button>
+        <button onclick="submitLogin()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Đăng nhập</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN TACTICS MODAL -->
+  <div id="tacticsFullscreenModal">
+    <div class="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-extrabold text-xs">CHIẾN THUẬT</span>
+        <span id="fsWeekLabel" class="text-xs font-bold text-slate-200"></span>
+        <span id="fsModeLabel" class="text-xs px-2 py-0.5 rounded bg-emerald-800 text-emerald-200 font-semibold"></span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnDrawToggle" onclick="toggleDrawMode()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> Vẽ: TẮT
+        </button>
+        <button onclick="setDrawColor('#facc15')" class="w-6 h-6 rounded-full bg-yellow-400 border-2 border-white" title="Màu vàng"></button>
+        <button onclick="setDrawColor('#ffffff')" class="w-6 h-6 rounded-full bg-white border-2 border-slate-400" title="Màu trắng"></button>
+        <button onclick="setDrawColor('#ef4444')" class="w-6 h-6 rounded-full bg-red-500 border-2 border-white" title="Màu đỏ"></button>
+        <button onclick="undoStroke()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">Hoàn tác</button>
+        <button onclick="clearCanvas()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">Xóa nét</button>
+        <button onclick="closeTacticsFullscreen()" class="ml-2 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1">
+          <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i> Thu gọn (Esc)
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 p-3 flex items-center justify-center overflow-hidden">
+      <div id="fsPitch" class="pitch-bg w-full h-full max-w-[1400px] rounded-xl border-2 border-white shadow-2xl">
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 625" preserveAspectRatio="none">
+          <rect x="18" y="18" width="964" height="589" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <line x1="500" y1="18" x2="500" y2="607" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <circle cx="500" cy="312.5" r="78" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <circle cx="500" cy="312.5" r="6" fill="rgba(255,255,255,0.9)" />
+          <rect x="18" y="140" width="145" height="345" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <rect x="18" y="220" width="58" height="185" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <rect x="837" y="140" width="145" height="345" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+          <rect x="924" y="220" width="58" height="185" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4" />
+        </svg>
+        <canvas id="tacticsCanvas" class="absolute inset-0 w-full h-full z-20 pointer-events-none"></canvas>
+        <div id="fsPitchPlayers" class="absolute inset-0 z-10"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== KẾT NỐI GOOGLE SHEETS (VINAKUL 2027) =====
+    const API_URL = "https://script.google.com/macros/s/AKfycbz47xFS614tTmw5W7-WQxt9r0UKtNH2qNfXVg1walpyYt6XPdILb3HSNzriuQ1tDbaA9g/exec";
+    const LOCAL_KEY = "vinakul_2027_state_v1";
+
+    const DEFAULT_MEMBERS = ["Thành", "Việt", "Chí", "Luật", "Giang", "Đức", "Gia Bách", "Khánh", "Đông", "Phong", "Nghĩa", "Hiếu Antwerp", "Khối", "Tín", "Khang", "Linh Antwerp", "Mạnh", "Hùng", "Nghi", "Ngọc", "Bình", "Đăng Bách", "Kiên", "Hiệp", "Linh", "Lộc", "Thuần", "Sơn", "Dũng", "Trung", "Đạt", "Hiếu Gent", "Tuấn Vũ", "Hưng", "Nghĩa"];
+
+    function generate52Weeks2027() {
+      const weeks = [];
+      const start = new Date(2027, 0, 1);
+      for (let w = 1; w <= 52; w++) {
+        const s = new Date(start.getTime() + (w - 1) * 7 * 86400000);
+        const e = new Date(s.getTime() + 6 * 86400000);
+        let label = "";
+        if (s.getFullYear() === e.getFullYear()) {
+          if (s.getMonth() === e.getMonth()) {
+            label = `W${w} (${s.getDate()}-${e.getDate()}/${s.getMonth()+1}/${s.getFullYear()})`;
+          } else {
+            label = `W${w} (${s.getDate()}/${s.getMonth()+1}-${e.getDate()}/${e.getMonth()+1}/${s.getFullYear()})`;
+          }
+        } else {
+          label = `W${w} (${s.getDate()}/${s.getMonth()+1}/${s.getFullYear()}-${e.getDate()}/${e.getMonth()+1}/${e.getFullYear()})`;
+        }
+        weeks.push(label);
+      }
+      return weeks;
+    }
+
+    const WEEKS = generate52Weeks2027();
+
+    function createDefaultState() {
+      const members = DEFAULT_MEMBERS.map((name, i) => ({ id: "m" + (i + 1), name }));
+      const weeks = {};
+      WEEKS.forEach((_, idx) => {
+        weeks[idx + 1] = { going: [], duty: [], pitchMode: 8, teams: {}, positions: {} };
+      });
+      // Sample W1
+      const w1 = weeks[1];
+      w1.going = members.slice(0, 16).map(m => m.id);
+      w1.duty = [members[0].id, members[1].id];
+      w1.going.forEach((id, i) => { w1.teams[id] = i < 8 ? "A" : "B"; });
+      return {
+        members,
+        weeks,
+        passwords: { captain: "chiadoi2027", admin: "admin2027" }
+      };
+    }
+
+    let state = createDefaultState();
+    let currentWeek = 1;
+    let currentRole = "viewer"; // viewer | captain | admin
+    let drawMode = false;
+    let drawColor = "#facc15";
+    let strokes = [];
+    let currentStroke = null;
+    let _saveTimeout = null;
+
+    function setSyncStatus(text, colorClass) {
+      const el = document.getElementById("syncStatus");
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span> ${text}`;
+    }
+
+    // Tải dữ liệu mới nhất từ Google Sheets
+    async function loadDataFromCloud() {
+      try {
+        setSyncStatus("Đang tải...", "bg-amber-400 animate-pulse");
+        const res = await fetch(API_URL, { cache: "no-store" });
+        const data = await res.json();
+        if (data && !data.empty && Array.isArray(data.members)) {
+          setSyncStatus("Đã đồng bộ Sheet", "bg-emerald-400");
+          return data;
+        }
+        setSyncStatus("Sheet trống (dùng mẫu)", "bg-amber-300");
+      } catch (err) {
+        console.error("Lỗi tải dữ liệu từ Google Sheets:", err);
+        setSyncStatus("Lỗi kết nối Sheet", "bg-rose-400");
+      }
+      return null;
+    }
+
+    // Lưu dữ liệu lên Google Sheets (dùng text/plain để tránh lỗi CORS)
+    function saveDataToCloud(stateObj) {
+      clearTimeout(_saveTimeout);
+      setSyncStatus("Đang lưu Sheet...", "bg-amber-400 animate-pulse");
+      _saveTimeout = setTimeout(async () => {
+        try {
+          await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(stateObj)
+          });
+          setSyncStatus("Đã lưu lên Sheet", "bg-emerald-400");
+        } catch (err) {
+          console.error("Lỗi lưu dữ liệu lên Google Sheets:", err);
+          setSyncStatus("Chưa lưu được Sheet", "bg-rose-400");
+        }
+      }, 300);
+    }
+
+    function saveState() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+      saveDataToCloud(state);
+    }
+
+    async function syncNow() {
+      const cloud = await loadDataFromCloud();
+      if (cloud) {
+        state = cloud;
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+        renderAll();
+      }
+    }
+
+    // Auth
+    function openLoginModal() {
+      document.getElementById("loginPasswordInput").value = "";
+      document.getElementById("loginError").classList.add("hidden");
+      document.getElementById("loginModal").classList.remove("hidden");
+      document.getElementById("loginModal").classList.add("flex");
+    }
+    function closeLoginModal() {
+      document.getElementById("loginModal").classList.add("hidden");
+      document.getElementById("loginModal").classList.remove("flex");
+    }
+    function submitLogin() {
+      const val = document.getElementById("loginPasswordInput").value.trim();
+      if (val === state.passwords.admin) {
+        currentRole = "admin";
+      } else if (val === state.passwords.captain) {
+        currentRole = "captain";
+      } else {
+        document.getElementById("loginError").classList.remove("hidden");
+        return;
+      }
+      closeLoginModal();
+      updateRoleUI();
+      renderAll();
+    }
+    function logout() {
+      currentRole = "viewer";
+      updateRoleUI();
+      renderAll();
+    }
+    function updateRoleUI() {
+      const badge = document.getElementById("roleBadge");
+      const btnLogin = document.getElementById("btnLogin");
+      const btnLogout = document.getElementById("btnLogout");
+      const tabSettings = document.getElementById("tab-settings");
+      const pitchActions = document.getElementById("pitchActions");
+      const addMemberBox = document.getElementById("addMemberBox");
+
+      if (currentRole === "admin") {
+        badge.textContent = "Chế độ: Admin (Toàn quyền)";
+        btnLogin.classList.add("hidden");
+        btnLogout.classList.remove("hidden");
+        tabSettings.classList.remove("hidden");
+        pitchActions.classList.remove("hidden");
+        addMemberBox.classList.remove("hidden");
+      } else if (currentRole === "captain") {
+        badge.textContent = "Chế độ: Chia đội";
+        btnLogin.classList.add("hidden");
+        btnLogout.classList.remove("hidden");
+        tabSettings.classList.add("hidden");
+        pitchActions.classList.remove("hidden");
+        addMemberBox.classList.add("hidden");
+      } else {
+        badge.textContent = "Chế độ: Thành viên (Chỉ xem)";
+        btnLogin.classList.remove("hidden");
+        btnLogout.classList.add("hidden");
+        tabSettings.classList.add("hidden");
+        pitchActions.classList.add("hidden");
+        addMemberBox.classList.add("hidden");
+      }
+      if (currentRole !== "admin" && !document.getElementById("section-settings").classList.contains("hidden")) {
+        switchTab("pitch");
+      }
+    }
+
+    function canEditPitch() {
+      return currentRole === "admin" || currentRole === "captain";
+    }
+
+    // Tabs
+    function switchTab(tab) {
+      ["pitch", "weekly", "members", "settings"].forEach(t => {
+        document.getElementById("section-" + t).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tab-" + t);
+        if (t === tab) {
+          btn.classList.add("border-amber-400", "text-amber-300");
+          btn.classList.remove("border-transparent", "text-emerald-100");
+        } else {
+          btn.classList.remove("border-amber-400", "text-amber-300");
+          btn.classList.add("border-transparent", "text-emerald-100");
+        }
+      });
+      if (tab === "settings") {
+        document.getElementById("inputCaptainPass").value = state.passwords.captain;
+        document.getElementById("inputAdminPass").value = state.passwords.admin;
+      }
+    }
+
+    // Weeks
+    function populateWeekSelect() {
+      const sel = document.getElementById("weekSelect");
+      sel.innerHTML = WEEKS.map((w, i) => `<option value="${i+1}">${w}</option>`).join("");
+      sel.value = currentWeek;
+    }
+    function selectWeek(w) {
+      currentWeek = w;
+      if (!state.weeks[w]) state.weeks[w] = { going: [], duty: [], pitchMode: 8, teams: {}, positions: {} };
+      renderAll();
+    }
+    function changeWeek(delta) {
+      const next = currentWeek + delta;
+      if (next >= 1 && next <= 52) {
+        selectWeek(next);
+        document.getElementById("weekSelect").value = next;
+      }
+    }
+
+    function getMemberName(id) {
+      const m = state.members.find(x => x.id === id);
+      return m ? m.name : "";
+    }
+
+    function ensureDefaultPositions(wData) {
+      const teamA = wData.going.filter(id => wData.teams[id] === "A");
+      const teamB = wData.going.filter(id => wData.teams[id] === "B");
+      const unassigned = wData.going.filter(id => wData.teams[id] !== "A" && wData.teams[id] !== "B");
+      unassigned.forEach((id, i) => { wData.teams[id] = i % 2 === 0 ? "A" : "B"; });
+
+      const slotsA = [
+        [9,50],[22,22],[22,50],[22,78],[35,28],[35,72],[44,40],[44,60],[30,36],[30,64]
+      ];
+      const slotsB = [
+        [91,50],[78,22],[78,50],[78,78],[65,28],[65,72],[56,40],[56,60],[70,36],[70,64]
+      ];
+
+      wData.going.filter(id => wData.teams[id] === "A").forEach((id, i) => {
+        if (!wData.positions[id]) {
+          const s = slotsA[i % slotsA.length];
+          wData.positions[id] = { x: s[0], y: s[1] };
+        }
+      });
+      wData.going.filter(id => wData.teams[id] === "B").forEach((id, i) => {
+        if (!wData.positions[id]) {
+          const s = slotsB[i % slotsB.length];
+          wData.positions[id] = { x: s[0], y: s[1] };
+        }
+      });
+    }
+
+    function setPitchMode(mode) {
+      const wData = state.weeks[currentWeek];
+      wData.pitchMode = mode;
+      if (canEditPitch()) saveState();
+      renderPitch();
+    }
+
+    function autoDivideTeams() {
+      if (!canEditPitch()) return;
+      const wData = state.weeks[currentWeek];
+      const shuffled = [...wData.going].sort(() => Math.random() - 0.5);
+      wData.teams = {};
+      wData.positions = {};
+      shuffled.forEach((id, i) => {
+        wData.teams[id] = i % 2 === 0 ? "A" : "B";
+      });
+      ensureDefaultPositions(wData);
+      saveState();
+      renderPitch();
+    }
+
+    function resetFormation() {
+      if (!canEditPitch()) return;
+      const wData = state.weeks[currentWeek];
+      wData.positions = {};
+      ensureDefaultPositions(wData);
+      saveState();
+      renderPitch();
+    }
+
+    function togglePlayerTeam(id) {
+      if (!canEditPitch()) return;
+      const wData = state.weeks[currentWeek];
+      wData.teams[id] = wData.teams[id] === "A" ? "B" : "A";
+      delete wData.positions[id];
+      ensureDefaultPositions(wData);
+      saveState();
+      renderPitch();
+    }
+
+    function renderPitchContainer(containerId, pitchElId) {
+      const container = document.getElementById(containerId);
+      const pitchEl = document.getElementById(pitchElId);
+      const wData = state.weeks[currentWeek];
+      ensureDefaultPositions(wData);
+      container.innerHTML = "";
+
+      wData.going.forEach(id => {
+        const pos = wData.positions[id] || { x: 50, y: 50 };
+        const team = wData.teams[id] || "A";
+        const name = getMemberName(id);
+        const node = document.createElement("div");
+        node.className = `player-node flex flex-col items-center ${canEditPitch() ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`;
+        node.style.left = pos.x + "%";
+        node.style.top = pos.y + "%";
+        const badgeColor = team === "A" ? "bg-blue-600 border-white" : "bg-rose-600 border-white";
+        const initials = name.split(" ").pop().slice(0, 2).toUpperCase();
+        node.innerHTML = `
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold text-[11px] flex items-center justify-center shadow-md">${initials}</div>
+          <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${name}</span>
+        `;
+
+        if (canEditPitch()) {
+          let dragging = false;
+          const onMove = (ev) => {
+            if (!dragging) return;
+            const rect = pitchEl.getBoundingClientRect();
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            let x = ((clientX - rect.left) / rect.width) * 100;
+            let y = ((clientY - rect.top) / rect.height) * 100;
+            x = Math.max(3, Math.min(97, x));
+            y = Math.max(5, Math.min(95, y));
+            wData.positions[id] = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+            node.style.left = x + "%";
+            node.style.top = y + "%";
+          };
+          const onUp = () => {
+            if (!dragging) return;
+            dragging = false;
+            node.classList.remove("dragging");
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            window.removeEventListener("touchmove", onMove);
+            window.removeEventListener("touchend", onUp);
+            saveState();
+            if (containerId === "fsPitchPlayers") renderPitchContainer("pitchPlayers", "mainPitch");
+            else renderPitchContainer("fsPitchPlayers", "fsPitch");
+          };
+          const onDown = (ev) => {
+            if (drawMode && containerId === "fsPitchPlayers") return;
+            ev.preventDefault();
+            dragging = true;
+            node.classList.add("dragging");
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+            window.addEventListener("touchmove", onMove, { passive: false });
+            window.addEventListener("touchend", onUp);
+          };
+          node.addEventListener("mousedown", onDown);
+          node.addEventListener("touchstart", onDown, { passive: false });
+        }
+        container.appendChild(node);
+      });
+    }
+
+    function renderPitch() {
+      const wData = state.weeks[currentWeek];
+      document.getElementById("btnMode7").className = wData.pitchMode === 7
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700";
+      document.getElementById("btnMode8").className = wData.pitchMode === 8
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700";
+
+      renderPitchContainer("pitchPlayers", "mainPitch");
+      if (document.getElementById("tacticsFullscreenModal").classList.contains("active")) {
+        renderPitchContainer("fsPitchPlayers", "fsPitch");
+      }
+
+      const teamA = wData.going.filter(id => wData.teams[id] === "A");
+      const teamB = wData.going.filter(id => wData.teams[id] === "B");
+      document.getElementById("countTeamA").textContent = teamA.length;
+      document.getElementById("countTeamB").textContent = teamB.length;
+      document.getElementById("pitchCountLabel").textContent = `Đội A: ${teamA.length} | Đội B: ${teamB.length}`;
+
+      const mkItem = (id, label) => `
+        <li class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+          <span class="font-semibold text-slate-800">${getMemberName(id)}</span>
+          ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="text-[10px] font-bold text-emerald-700 hover:underline">${label}</button>` : ""}
+        </li>
+      `;
+      document.getElementById("listTeamA").innerHTML = teamA.map(id => mkItem(id, "Đổi sang B")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
+      document.getElementById("listTeamB").innerHTML = teamB.map(id => mkItem(id, "Đổi sang A")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
+    }
+
+    // Fullscreen Tactics & Canvas Drawing
+    function openTacticsFullscreen() {
+      document.getElementById("fsWeekLabel").textContent = WEEKS[currentWeek - 1];
+      document.getElementById("fsModeLabel").textContent = "Sân " + state.weeks[currentWeek].pitchMode;
+      document.getElementById("tacticsFullscreenModal").classList.add("active");
+      setTimeout(() => {
+        resizeCanvas();
+        renderPitchContainer("fsPitchPlayers", "fsPitch");
+        redrawCanvas();
+      }, 50);
+    }
+    function closeTacticsFullscreen() {
+      document.getElementById("tacticsFullscreenModal").classList.remove("active");
+      drawMode = false;
+      updateDrawButton();
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeTacticsFullscreen();
+    });
+
+    function toggleDrawMode() {
+      if (!canEditPitch()) {
+        alert("Vui lòng đăng nhập tài khoản Chia đội hoặc Admin để vẽ chiến thuật.");
+        return;
+      }
+      drawMode = !drawMode;
+      updateDrawButton();
+    }
+    function updateDrawButton() {
+      const btn = document.getElementById("btnDrawToggle");
+      const canvas = document.getElementById("tacticsCanvas");
+      btn.textContent = drawMode ? "Vẽ: BẬT" : "Vẽ: TẮT";
+      btn.className = drawMode
+        ? "px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold flex items-center gap-1.5";
+      canvas.style.pointerEvents = drawMode ? "auto" : "none";
+    }
+    function setDrawColor(c) { drawColor = c; }
+    function undoStroke() { strokes.pop(); redrawCanvas(); }
+    function clearCanvas() { strokes = []; redrawCanvas(); }
+
+    const canvas = document.getElementById("tacticsCanvas");
+    const ctx = canvas.getContext("2d");
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    function redrawCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      strokes.forEach(s => {
+        if (s.points.length < 2) return;
+        ctx.beginPath();
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.moveTo(s.points[0].x * canvas.width, s.points[0].y * canvas.height);
+        for (let i = 1; i < s.points.length; i++) {
+          ctx.lineTo(s.points[i].x * canvas.width, s.points[i].y * canvas.height);
+        }
+        ctx.stroke();
+      });
+    }
+    function getNormPt(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (cx - rect.left) / rect.width, y: (cy - rect.top) / rect.height };
+    }
+    canvas.addEventListener("mousedown", (e) => {
+      if (!drawMode) return;
+      currentStroke = { color: drawColor, points: [getNormPt(e)] };
+      strokes.push(currentStroke);
+    });
+    canvas.addEventListener("mousemove", (e) => {
+      if (!drawMode || !currentStroke) return;
+      currentStroke.points.push(getNormPt(e));
+      redrawCanvas();
+    });
+    window.addEventListener("mouseup", () => { currentStroke = null; });
+    canvas.addEventListener("touchstart", (e) => {
+      if (!drawMode) return;
+      e.preventDefault();
+      currentStroke = { color: drawColor, points: [getNormPt(e)] };
+      strokes.push(currentStroke);
+    }, { passive: false });
+    canvas.addEventListener("touchmove", (e) => {
+      if (!drawMode || !currentStroke) return;
+      e.preventDefault();
+      currentStroke.points.push(getNormPt(e));
+      redrawCanvas();
+    }, { passive: false });
+    window.addEventListener("touchend", () => { currentStroke = null; });
+    window.addEventListener("resize", () => {
+      if (document.getElementById("tacticsFullscreenModal").classList.contains("active")) {
+        resizeCanvas();
+        redrawCanvas();
+      }
+    });
+
+    // Weekly Attendance & Duty
+    function toggleGoing(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      if (wData.going.includes(id)) {
+        wData.going = wData.going.filter(x => x !== id);
+        delete wData.teams[id];
+        delete wData.positions[id];
+      } else {
+        wData.going.push(id);
+        const a = wData.going.filter(x => wData.teams[x] === "A").length;
+        const b = wData.going.filter(x => wData.teams[x] === "B").length;
+        wData.teams[id] = a <= b ? "A" : "B";
+      }
+      saveState();
+      renderAll();
+    }
+    function toggleDuty(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      if (wData.duty.includes(id)) wData.duty = wData.duty.filter(x => x !== id);
+      else wData.duty.push(id);
+      saveState();
+      renderAll();
+    }
+    function countDutyYear(id) {
+      let c = 0;
+      Object.values(state.weeks).forEach(w => {
+        if (w.duty && w.duty.includes(id)) c++;
+      });
+      return c;
+    }
+    function renderWeekly() {
+      const wData = state.weeks[currentWeek];
+      const dis = currentRole !== "admin" ? "disabled" : "";
+      document.getElementById("weeklyTableBody").innerHTML = state.members.map((m, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 text-center text-slate-400 font-semibold">${idx + 1}</td>
+          <td class="px-4 py-2.5 font-semibold text-slate-800">${m.name}</td>
+          <td class="px-4 py-2.5 text-center">
+            <input type="checkbox" class="w-4 h-4 accent-emerald-600 cursor-pointer" ${wData.going.includes(m.id) ? "checked" : ""} ${dis} onchange="toggleGoing('${m.id}')" />
+          </td>
+          <td class="px-4 py-2.5 text-center">
+            <input type="checkbox" class="w-4 h-4 accent-amber-500 cursor-pointer" ${wData.duty.includes(m.id) ? "checked" : ""} ${dis} onchange="toggleDuty('${m.id}')" />
+          </td>
+          <td class="px-4 py-2.5 text-center text-xs font-bold text-slate-600">${countDutyYear(m.id)}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Members
+    function addMember() {
+      if (currentRole !== "admin") return;
+      const inp = document.getElementById("newMemberInput");
+      const name = inp.value.trim();
+      if (!name) return;
+      state.members.push({ id: "m" + Date.now(), name });
+      inp.value = "";
+      saveState();
+      renderAll();
+    }
+    function removeMember(id) {
+      if (currentRole !== "admin") return;
+      if (!confirm("Xóa thành viên này?")) return;
+      state.members = state.members.filter(m => m.id !== id);
+      saveState();
+      renderAll();
+    }
+    function renderMembers() {
+      document.getElementById("totalMembersCount").textContent = state.members.length;
+      document.getElementById("tab-members").textContent = `Thành viên (${state.members.length})`;
+      document.getElementById("membersGrid").innerHTML = state.members.map((m, idx) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+          <span class="text-sm font-semibold text-slate-800"><span class="text-slate-400 mr-1.5">${idx+1}.</span>${m.name}</span>
+          ${currentRole === "admin" ? `<button onclick="removeMember('${m.id}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Xóa</button>` : ""}
+        </div>
+      `).join("");
+    }
+
+    // Settings & Export
+    function updatePassword(type) {
+      if (currentRole !== "admin") return;
+      const val = document.getElementById(type === "captain" ? "inputCaptainPass" : "inputAdminPass").value.trim();
+      if (!val) return alert("Mật khẩu không được để trống!");
+      state.passwords[type] = val;
+      saveState();
+      alert("Đã cập nhật mật khẩu và đồng bộ lên Google Sheets!");
+    }
+
+    function exportDutyCSV() {
+      const header = ["Thành viên đá banh", ...WEEKS];
+      const rows = [header];
+      state.members.forEach(m => {
+        const row = [m.name];
+        WEEKS.forEach((_, idx) => {
+          const w = state.weeks[idx + 1];
+          row.push(w && w.duty && w.duty.includes(m.id) ? "X" : "");
+        });
+        rows.push(row);
+      });
+      const csv = "﻿" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("
+");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Vinakul_2027_Truc_nhat_52_tuan.csv";
+      a.click();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "vinakul_2027_backup.json";
+      a.click();
+    }
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = JSON.parse(reader.result);
+          saveState();
+          renderAll();
+          alert("Đã nhập dữ liệu và đồng bộ lên Google Sheets!");
+        } catch {
+          alert("File JSON không hợp lệ!");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderSummary() {
+      const wData = state.weeks[currentWeek];
+      document.getElementById("summaryGoing").textContent = wData.going.length;
+      const dutyNames = wData.duty.map(getMemberName).filter(Boolean);
+      document.getElementById("summaryDuty").textContent = dutyNames.length ? dutyNames.join(", ") : "Chưa chọn";
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderPitch();
+      renderWeekly();
+      renderMembers();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function init() {
+      populateWeekSelect();
+      updateRoleUI();
+      // Load local first for instant display
+      const cached = localStorage.getItem(LOCAL_KEY);
+      if (cached) {
+        try { state = JSON.parse(cached); } catch {}
+      }
+      renderAll();
+
+      // Then sync from Google Sheets
+      const cloud = await loadDataFromCloud();
+      if (cloud) {
+        state = cloud;
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+        renderAll();
+      } else {
+        // Initialize Google Sheet A1 with default data if empty
+        saveDataToCloud(state);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
+index.html wordt weergegeven.
+1
