@@ -817,6 +817,64 @@
       draggedPlayerId = null;
     }
 
+    // ===== CHUYỂN ĐỔI ĐÁ CHÍNH <-> DỰ BỊ =====
+    function toggleStarterSub(id) {
+      if (!canEditPitch()) return;
+      const wData = state.weeks[currentWeek];
+      const team = wData.teams[id];
+      if (!team) return;
+      const limit = wData.pitchMode || 8;
+      const teamIds = wData.going.filter(x => wData.teams[x] === team);
+      const idxInTeam = teamIds.indexOf(id);
+      if (idxInTeam === -1) return;
+
+      const isSub = idxInTeam >= limit;
+      if (isSub) {
+        // Đưa lên Đá chính: hoán đổi vị trí với người đá chính cuối cùng của đội đó (vị trí limit - 1)
+        const swapTargetId = teamIds[limit - 1];
+        const posSub = wData.going.indexOf(id);
+        const posStarter = wData.going.indexOf(swapTargetId);
+        if (posSub !== -1 && posStarter !== -1) {
+          // Hoán đổi vị trí trong mảng going
+          wData.going[posStarter] = id;
+          wData.going[posSub] = swapTargetId;
+          // Chuyển tọa độ trên sân của người bị thay sang cho người mới vào sân
+          if (wData.positions[swapTargetId]) {
+            wData.positions[id] = { ...wData.positions[swapTargetId] };
+            delete wData.positions[swapTargetId];
+          }
+        }
+      } else {
+        // Đưa xuống Dự bị: nếu đội có người dự bị thì hoán đổi với người dự bị đầu tiên (vị trí limit)
+        // nếu chưa đủ người dự bị thì đẩy xuống cuối danh sách của đội
+        const subIds = teamIds.slice(limit);
+        if (subIds.length > 0) {
+          const firstSubId = subIds[0];
+          const posStarter = wData.going.indexOf(id);
+          const posSub = wData.going.indexOf(firstSubId);
+          if (posStarter !== -1 && posSub !== -1) {
+            wData.going[posStarter] = firstSubId;
+            wData.going[posSub] = id;
+            if (wData.positions[id]) {
+              wData.positions[firstSubId] = { ...wData.positions[id] };
+              delete wData.positions[id];
+            }
+          }
+        } else {
+          // Đẩy xuống cuối danh sách (không đủ người để xuống ghế dự bị thực tế)
+          const pos = wData.going.indexOf(id);
+          if (pos !== -1) {
+            wData.going.splice(pos, 1);
+            wData.going.push(id);
+          }
+        }
+      }
+      ensureDefaultPositions(wData);
+      saveState();
+      renderPitch();
+      renderDivideTab();
+    }
+
     function renderDivideTab() {
       const wData = state.weeks[currentWeek];
       ensureDefaultPositions(wData);
@@ -846,7 +904,17 @@
               <div class="w-7 h-7 rounded-full ${circleClass} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">${num}</div>
               <span class="text-sm font-semibold text-slate-800 truncate">${name}${subBadge}</span>
             </div>
-            ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${isA ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-blue-50 text-blue-700 hover:bg-blue-100"} shrink-0">→ Đội ${isA ? "B" : "A"}</button>` : ""}
+            ${canEditPitch() ? `
+              <div class="flex items-center gap-1 shrink-0">
+                ${isSub
+                  ? `<button onclick="toggleStarterSub('${id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200" title="Đưa lên đá chính">↑ Đá chính</button>`
+                  : (team === "A" ? teamA.length : teamB.length) > limit
+                    ? `<button onclick="toggleStarterSub('${id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200" title="Đưa xuống dự bị">↓ Dự bị</button>`
+                    : ""
+                }
+                <button onclick="togglePlayerTeam('${id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${isA ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-blue-50 text-blue-700 hover:bg-blue-100"}">→ Đội ${isA ? "B" : "A"}</button>
+              </div>
+            ` : ""}
           </div>
         `;
       };
@@ -884,7 +952,17 @@
         return `
         <li class="flex items-center justify-between ${isSub ? "bg-amber-50/60 border-amber-200" : "bg-slate-50 border-slate-100"} px-2.5 py-1.5 rounded-lg border">
           <span class="font-semibold text-slate-800">${getMemberNumber(id) !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold">#${getMemberNumber(id)}</span>` : ""}${getMemberName(id)}${subBadge}</span>
-          ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="text-[10px] font-bold text-emerald-700 hover:underline">${label}</button>` : ""}
+          ${canEditPitch() ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isSub
+                ? `<button onclick="toggleStarterSub('${id}')" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 hover:bg-emerald-200 text-[10px] font-bold" title="Đưa lên đá chính">↑ Chính</button>`
+                : (label.includes("B") ? teamA.length : teamB.length) > limit
+                  ? `<button onclick="toggleStarterSub('${id}')" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 hover:bg-amber-200 text-[10px] font-bold" title="Đưa xuống dự bị">↓ Dự bị</button>`
+                  : ""
+              }
+              <button onclick="togglePlayerTeam('${id}')" class="text-[10px] font-bold text-emerald-700 hover:underline">${label}</button>
+            </div>
+          ` : ""}
         </li>
       `;
       };
