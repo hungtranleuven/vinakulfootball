@@ -313,13 +313,13 @@
                 <th class="px-3 py-3 text-center">Đi đá</th>
                 <th class="px-3 py-3 text-center">Trận thắng</th>
                 <th class="px-3 py-3 text-center">Trực nhật</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Bùng kèo</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Đá đột xuất</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Cãi nhau</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Chặt chém</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Quên trực</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Thuê sân (5E)</th>
-                <th class="px-3 py-3 text-center stats-admin-col hidden">Quỹ năm 2027 (Tới T<span id="statsCurrMonthLabel">1</span>)</th>
+                <th class="px-3 py-3 text-center">Bùng kèo</th>
+                <th class="px-3 py-3 text-center">Đá đột xuất</th>
+                <th class="px-3 py-3 text-center">Cãi nhau</th>
+                <th class="px-3 py-3 text-center">Chặt chém</th>
+                <th class="px-3 py-3 text-center">Quên trực</th>
+                <th class="px-3 py-3 text-center">Thuê sân (5E)</th>
+                <th class="px-3 py-3 text-center">Quỹ năm 2027 (Tới T<span id="statsCurrMonthLabel">1</span>)</th>
               </tr>
             </thead>
             <tbody id="statsLeaderboardBody" class="divide-y divide-slate-100"></tbody>
@@ -1977,10 +1977,7 @@
       const editor = document.getElementById("statsWeeklyEditor");
       const adminHint = document.getElementById("statsAdminHint");
       if (editor) editor.classList.toggle("hidden", !isAdmin);
-      if (adminHint) adminHint.classList.toggle("hidden", isAdmin);
-      document.querySelectorAll(".stats-admin-col").forEach(el => {
-        el.classList.toggle("hidden", !isAdmin);
-      });
+      if (adminHint) adminHint.textContent = isAdmin ? "" : "(Chỉ xem — đăng nhập Admin để chỉnh sửa)";
 
       const wData = state.weeks[currentWeek];
       ensureWeekStats(wData);
@@ -2114,25 +2111,32 @@
               </div>
             </td>
           `;
+        } else {
+          const statusText = fund.mode === "month"
+            ? `${fund.paidMonths || 0}/12 th`
+            : (fund.paidYear ? "Đã đóng" : "Chưa đóng");
+          fundHtml = `
+            <td class="px-3 py-2 text-center whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${unpaid ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}">${fund.mode === "month" ? "Tháng: " : "Năm: "}${statusText}</span>
+            </td>
+          `;
         }
         return `
-          <tr class="hover:bg-slate-50 ${isAdmin && unpaid ? "bg-rose-50/40" : ""}">
+          <tr class="hover:bg-slate-50 ${unpaid ? "bg-rose-50/40" : ""}">
             <td class="px-3 py-2 text-center text-slate-400 font-semibold">${idx + 1}</td>
-            <td class="px-3 py-2 font-semibold text-slate-800">${r.num !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold">#${r.num}</span>` : ""}${r.name}</td>
+            <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">${r.num !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold">#${r.num}</span>` : ""}${r.name}${getMemberPos(r.id) ? ` <span class="ml-1 px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${getPosBadgeClass(getMemberPos(r.id))}">${getMemberPos(r.id)}</span>` : ""} ${hasSportcard(r.id) ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[9px] font-bold" title="Có thẻ Sportcard">SC</span>` : `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] font-bold" title="Chưa có thẻ Sportcard">No SC</span>`}</td>
             <td class="px-3 py-2 text-center font-extrabold text-emerald-700">${r.goals}</td>
             <td class="px-3 py-2 text-center font-extrabold text-indigo-700">${r.assists}</td>
             <td class="px-3 py-2 text-center font-semibold text-slate-700">${r.going}</td>
             <td class="px-3 py-2 text-center font-semibold text-blue-700">${r.wins}</td>
             <td class="px-3 py-2 text-center font-semibold text-amber-700">${r.duty}</td>
-            ${isAdmin ? `
-              <td class="px-3 py-2 text-center font-bold ${r.noShow ? "text-rose-600" : "text-slate-300"}">${r.noShow}</td>
-              <td class="px-3 py-2 text-center font-bold ${r.walkIn ? "text-sky-600" : "text-slate-300"}">${r.walkIn}</td>
-              <td class="px-3 py-2 text-center font-bold ${r.arguing ? "text-orange-600" : "text-slate-300"}">${r.arguing}</td>
-              <td class="px-3 py-2 text-center font-bold ${r.roughPlay ? "text-red-600" : "text-slate-300"}">${r.roughPlay}</td>
-              <td class="px-3 py-2 text-center font-bold ${r.missedDuty ? "text-amber-600" : "text-slate-300"}">${r.missedDuty}</td>
-              <td class="px-3 py-2 text-center font-bold ${r.pitchFee ? "text-emerald-700" : "text-slate-300"}">${r.pitchFee}</td>
-              ${fundHtml}
-            ` : ""}
+            <td class="px-3 py-2 text-center font-bold ${r.noShow ? "text-rose-600" : "text-slate-300"}">${r.noShow}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.walkIn ? "text-sky-600" : "text-slate-300"}">${r.walkIn}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.arguing ? "text-orange-600" : "text-slate-300"}">${r.arguing}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.roughPlay ? "text-red-600" : "text-slate-300"}">${r.roughPlay}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.missedDuty ? "text-amber-600" : "text-slate-300"}">${r.missedDuty}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.pitchFee ? "text-emerald-700" : "text-slate-300"}">${r.pitchFee}</td>
+            ${fundHtml}
           </tr>
         `;
       }).join("");
