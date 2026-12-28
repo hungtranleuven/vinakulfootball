@@ -215,12 +215,18 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-extrabold text-slate-800">Danh sách thành viên Vinakul 2027</h2>
-          <p class="text-xs text-slate-500">Hiện có <b id="totalMembersCount">0</b> thành viên.</p>
+          <p class="text-xs text-slate-500">Hiện có <b id="totalMembersCount">0</b> thành viên. <span id="membersAdminHint" class="text-amber-700 font-semibold">(Đăng nhập <b>Admin</b> để thêm, sửa hoặc xóa thành viên)</span></p>
         </div>
-        <div id="addMemberBox" class="flex items-center gap-2">
-          <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        <div id="addMemberBox" class="hidden flex items-center gap-2 flex-wrap">
+          <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." onkeydown="if(event.key==='Enter') addMember()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
           <button onclick="addMember()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1">
             <i data-lucide="plus" class="w-4 h-4"></i> Thêm
+          </button>
+          <button onclick="openBulkAddModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="users" class="w-4 h-4"></i> Thêm nhiều
+          </button>
+          <button onclick="clearAllMembers()" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Xóa tất cả
           </button>
         </div>
       </div>
@@ -284,6 +290,23 @@
       <div class="flex justify-end gap-2">
         <button onclick="closeLoginModal()" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Hủy</button>
         <button onclick="submitLogin()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Đăng nhập</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- BULK ADD MEMBERS MODAL -->
+  <div id="bulkAddModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">Thêm nhiều thành viên cùng lúc</h3>
+        <button onclick="closeBulkAddModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Nhập mỗi tên thành viên trên <b>một dòng</b> (hoặc cách nhau bằng dấu phẩy). Dữ liệu sẽ tự động lưu lên Google Sheets.</p>
+      <textarea id="bulkMembersInput" rows="6" placeholder="Ví dụ:&#10;Nguyễn Văn A&#10;Trần Văn B&#10;Lê Văn C" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeBulkAddModal()" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Hủy</button>
+        <button onclick="submitBulkAdd()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Thêm & Lưu Sheet</button>
       </div>
     </div>
   </div>
@@ -481,6 +504,7 @@
       const pitchActions = document.getElementById("pitchActions");
       const addMemberBox = document.getElementById("addMemberBox");
 
+      const membersAdminHint = document.getElementById("membersAdminHint");
       if (currentRole === "admin") {
         badge.textContent = "Chế độ: Admin (Toàn quyền)";
         btnLogin.classList.add("hidden");
@@ -488,6 +512,7 @@
         tabSettings.classList.remove("hidden");
         pitchActions.classList.remove("hidden");
         addMemberBox.classList.remove("hidden");
+        if (membersAdminHint) membersAdminHint.classList.add("hidden");
       } else if (currentRole === "captain") {
         badge.textContent = "Chế độ: Chia đội";
         btnLogin.classList.add("hidden");
@@ -495,6 +520,7 @@
         tabSettings.classList.add("hidden");
         pitchActions.classList.remove("hidden");
         addMemberBox.classList.add("hidden");
+        if (membersAdminHint) membersAdminHint.classList.remove("hidden");
       } else {
         badge.textContent = "Chế độ: Thành viên (Chỉ xem)";
         btnLogin.classList.remove("hidden");
@@ -502,6 +528,7 @@
         tabSettings.classList.add("hidden");
         pitchActions.classList.add("hidden");
         addMemberBox.classList.add("hidden");
+        if (membersAdminHint) membersAdminHint.classList.remove("hidden");
       }
       if (currentRole !== "admin" && !document.getElementById("section-settings").classList.contains("hidden")) {
         switchTab("pitch");
@@ -556,17 +583,18 @@
     }
 
     function ensureDefaultPositions(wData) {
-      const teamA = wData.going.filter(id => wData.teams[id] === "A");
-      const teamB = wData.going.filter(id => wData.teams[id] === "B");
       const unassigned = wData.going.filter(id => wData.teams[id] !== "A" && wData.teams[id] !== "B");
       unassigned.forEach((id, i) => { wData.teams[id] = i % 2 === 0 ? "A" : "B"; });
 
-      const slotsA = [
-        [9,50],[22,22],[22,50],[22,78],[35,28],[35,72],[44,40],[44,60],[30,36],[30,64]
-      ];
-      const slotsB = [
-        [91,50],[78,22],[78,50],[78,78],[65,28],[65,72],[56,40],[56,60],[70,36],[70,64]
-      ];
+      const is7 = wData.pitchMode === 7;
+      // Sân 7: 1 GK + 2 DF + 3 MF + 1 FW = 7 người
+      // Sân 8: 1 GK + 3 DF + 2 MF + 2 FW = 8 người
+      const slotsA = is7
+        ? [[9,50],[22,30],[22,70],[34,20],[34,50],[34,80],[44,50]]
+        : [[9,50],[22,22],[22,50],[22,78],[35,28],[35,72],[44,40],[44,60],[30,36],[30,64]];
+      const slotsB = is7
+        ? [[91,50],[78,30],[78,70],[66,20],[66,50],[66,80],[56,50]]
+        : [[91,50],[78,22],[78,50],[78,78],[65,28],[65,72],[56,40],[56,60],[70,36],[70,64]];
 
       wData.going.filter(id => wData.teams[id] === "A").forEach((id, i) => {
         if (!wData.positions[id]) {
@@ -585,6 +613,8 @@
     function setPitchMode(mode) {
       const wData = state.weeks[currentWeek];
       wData.pitchMode = mode;
+      wData.positions = {};
+      ensureDefaultPositions(wData);
       if (canEditPitch()) saveState();
       renderPitch();
     }
@@ -629,7 +659,12 @@
       ensureDefaultPositions(wData);
       container.innerHTML = "";
 
-      wData.going.forEach(id => {
+      const limit = wData.pitchMode || 8;
+      const onPitchA = wData.going.filter(id => wData.teams[id] === "A").slice(0, limit);
+      const onPitchB = wData.going.filter(id => wData.teams[id] === "B").slice(0, limit);
+      const onPitchIds = [...onPitchA, ...onPitchB];
+
+      onPitchIds.forEach(id => {
         const pos = wData.positions[id] || { x: 50, y: 50 };
         const team = wData.teams[id] || "A";
         const name = getMemberName(id);
@@ -706,16 +741,23 @@
       const teamB = wData.going.filter(id => wData.teams[id] === "B");
       document.getElementById("countTeamA").textContent = teamA.length;
       document.getElementById("countTeamB").textContent = teamB.length;
-      document.getElementById("pitchCountLabel").textContent = `Đội A: ${teamA.length} | Đội B: ${teamB.length}`;
+      const limit = wData.pitchMode || 8;
+      const onA = Math.min(teamA.length, limit);
+      const onB = Math.min(teamB.length, limit);
+      document.getElementById("pitchCountLabel").textContent = `Trên sân: A ${onA}/${limit} | B ${onB}/${limit} (Tổng: ${teamA.length} - ${teamB.length})`;
 
-      const mkItem = (id, label) => `
-        <li class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
-          <span class="font-semibold text-slate-800">${getMemberName(id)}</span>
+      const mkItem = (id, idx, label) => {
+        const isSub = idx >= limit;
+        const subBadge = isSub ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Dự bị</span>` : "";
+        return `
+        <li class="flex items-center justify-between ${isSub ? "bg-amber-50/60 border-amber-200" : "bg-slate-50 border-slate-100"} px-2.5 py-1.5 rounded-lg border">
+          <span class="font-semibold text-slate-800">${getMemberName(id)}${subBadge}</span>
           ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="text-[10px] font-bold text-emerald-700 hover:underline">${label}</button>` : ""}
         </li>
       `;
-      document.getElementById("listTeamA").innerHTML = teamA.map(id => mkItem(id, "Đổi sang B")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
-      document.getElementById("listTeamB").innerHTML = teamB.map(id => mkItem(id, "Đổi sang A")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
+      };
+      document.getElementById("listTeamA").innerHTML = teamA.map((id, idx) => mkItem(id, idx, "Đổi sang B")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
+      document.getElementById("listTeamB").innerHTML = teamB.map((id, idx) => mkItem(id, idx, "Đổi sang A")).join("") || '<li class="text-slate-400 italic">Chưa có cầu thủ</li>';
     }
 
     // Fullscreen Tactics & Canvas Drawing
@@ -869,31 +911,95 @@
       `).join("");
     }
 
-    // Members
+    // Members (Thêm / Sửa / Xóa / Thêm nhiều -> Tự động cập nhật lên Google Sheets)
     function addMember() {
       if (currentRole !== "admin") return;
       const inp = document.getElementById("newMemberInput");
       const name = inp.value.trim();
       if (!name) return;
-      state.members.push({ id: "m" + Date.now(), name });
+      state.members.push({ id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000), name });
       inp.value = "";
+      saveState();
+      renderAll();
+    }
+    function openBulkAddModal() {
+      if (currentRole !== "admin") return;
+      document.getElementById("bulkMembersInput").value = "";
+      document.getElementById("bulkAddModal").classList.remove("hidden");
+      document.getElementById("bulkAddModal").classList.add("flex");
+    }
+    function closeBulkAddModal() {
+      document.getElementById("bulkAddModal").classList.add("hidden");
+      document.getElementById("bulkAddModal").classList.remove("flex");
+    }
+    function submitBulkAdd() {
+      if (currentRole !== "admin") return;
+      const raw = document.getElementById("bulkMembersInput").value;
+      const names = raw.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+      if (!names.length) return;
+      const base = Date.now();
+      names.forEach((name, i) => {
+        state.members.push({ id: "m" + base + "_" + i, name });
+      });
+      closeBulkAddModal();
+      saveState();
+      renderAll();
+    }
+    function editMember(id) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      const next = prompt("Sửa tên thành viên:", m.name);
+      if (next === null) return;
+      const trimmed = next.trim();
+      if (!trimmed) return;
+      m.name = trimmed;
       saveState();
       renderAll();
     }
     function removeMember(id) {
       if (currentRole !== "admin") return;
-      if (!confirm("Xóa thành viên này?")) return;
-      state.members = state.members.filter(m => m.id !== id);
+      const m = state.members.find(x => x.id === id);
+      if (!confirm(`Xóa thành viên "${m ? m.name : ""}" khỏi danh sách và đồng bộ lên Google Sheets?`)) return;
+      state.members = state.members.filter(x => x.id !== id);
+      Object.values(state.weeks).forEach(w => {
+        if (w.going) w.going = w.going.filter(x => x !== id);
+        if (w.duty) w.duty = w.duty.filter(x => x !== id);
+        if (w.teams) delete w.teams[id];
+        if (w.positions) delete w.positions[id];
+      });
+      saveState();
+      renderAll();
+    }
+    function clearAllMembers() {
+      if (currentRole !== "admin") return;
+      if (!confirm("Bạn có chắc chắn muốn XÓA TOÀN BỘ danh sách thành viên? Dữ liệu điểm danh và trực nhật của các tuần cũng sẽ được làm trống và lưu lên Google Sheets.")) return;
+      state.members = [];
+      Object.values(state.weeks).forEach(w => {
+        w.going = [];
+        w.duty = [];
+        w.teams = {};
+        w.positions = {};
+      });
       saveState();
       renderAll();
     }
     function renderMembers() {
       document.getElementById("totalMembersCount").textContent = state.members.length;
       document.getElementById("tab-members").textContent = `Thành viên (${state.members.length})`;
+      if (!state.members.length) {
+        document.getElementById("membersGrid").innerHTML = '<div class="col-span-full text-center text-sm text-slate-400 py-6 italic">Danh sách đang trống. Admin hãy nhấn "Thêm" hoặc "Thêm nhiều" để tạo danh sách mới.</div>';
+        return;
+      }
       document.getElementById("membersGrid").innerHTML = state.members.map((m, idx) => `
-        <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
-          <span class="text-sm font-semibold text-slate-800"><span class="text-slate-400 mr-1.5">${idx+1}.</span>${m.name}</span>
-          ${currentRole === "admin" ? `<button onclick="removeMember('${m.id}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Xóa</button>` : ""}
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
+          <span class="text-sm font-semibold text-slate-800 truncate"><span class="text-slate-400 mr-1.5">${idx+1}.</span>${m.name}</span>
+          ${currentRole === "admin" ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="editMember('${m.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-bold">Sửa</button>
+              <button onclick="removeMember('${m.id}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Xóa</button>
+            </div>
+          ` : ""}
         </div>
       `).join("");
     }
