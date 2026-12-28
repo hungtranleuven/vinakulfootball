@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
     .pitch-bg {
@@ -83,7 +84,8 @@
       <button onclick="switchTab('pitch')" id="tab-pitch" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap">Sa bàn</button>
       <button onclick="switchTab('divide')" id="tab-divide" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Chia đội</button>
       <button onclick="switchTab('weekly')" id="tab-weekly" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Điểm danh & Trực nhật</button>
-      <button onclick="switchTab('members')" id="tab-members" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Thành viên (35)</button>
+      <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Thống kê & Quỹ</button>
+      <button onclick="switchTab('members')" id="tab-members" class="tab-btn hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Thành viên (35)</button>
       <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Cài đặt & Dữ liệu</button>
     </div>
   </header>
@@ -120,8 +122,13 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs font-bold text-slate-500 uppercase">Chế độ sân:</span>
-          <button id="btnMode7" onclick="setPitchMode(7)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 7</button>
-          <button id="btnMode8" onclick="setPitchMode(8)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white">Sân 8</button>
+          <button id="btnMode6" onclick="setPitchMode(6)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 6</button>
+          <button id="btnMode7" onclick="setPitchMode(7)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 7</button>
+          <button id="btnMode8" onclick="setPitchMode(8)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white">Sân 8</button>
+          <button id="btnMode9" onclick="setPitchMode(9)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 9</button>
+          <button id="btnMode10" onclick="setPitchMode(10)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 10</button>
+          <button id="btnMode11" onclick="setPitchMode(11)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 11</button>
+          <button id="btnMode12" onclick="setPitchMode(12)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">Sân 12</button>
           <button onclick="openTacticsFullscreen()" class="ml-2 px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-emerald-950 flex items-center gap-1.5 shadow-sm">
             <i data-lucide="maximize-2" class="w-4 h-4"></i> Chiến thuật (Full)
           </button>
@@ -251,6 +258,79 @@
       </div>
     </section>
 
+    <!-- TAB 2B: STATS, AWARDS & FUND -->
+    <section id="section-stats" class="hidden space-y-4">
+      <!-- Admin Weekly Match Result & Discipline Input -->
+      <div id="statsWeeklyEditor" class="hidden bg-white rounded-2xl shadow-sm border border-emerald-200 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-800">Tổng kết trận đấu tuần <span id="statsWeekLabel" class="text-emerald-700"></span></h2>
+            <p class="text-xs text-slate-500">Chỉ <b>Admin</b> nhập tỉ số, bàn thắng, vắng không phép và quên trực nhật.</p>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-blue-700">Đội A</span>
+            <input id="inputScoreA" type="number" min="0" placeholder="-" onchange="saveMatchScore()" class="w-12 text-center border border-blue-300 rounded-lg py-1 text-sm font-extrabold text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <span class="font-extrabold text-slate-400">:</span>
+            <input id="inputScoreB" type="number" min="0" placeholder="-" onchange="saveMatchScore()" class="w-12 text-center border border-rose-300 rounded-lg py-1 text-sm font-extrabold text-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <span class="text-xs font-bold text-rose-700">Đội B</span>
+          </div>
+        </div>
+        <div id="statsWeeklyPlayersList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Summary Leaderboard -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-800">Bảng vàng & Khen thưởng cuối năm 2027</h2>
+          <p class="text-xs text-slate-500">Tự động cộng dồn từ tất cả 52 tuần. <span id="statsAdminHint" class="text-amber-700 font-semibold">(Các cột kỷ luật & quỹ chi tiết chỉ Admin mới thấy)</span></p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <select id="statsSortSelect" onchange="renderStats()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white text-slate-700">
+            <option value="goals">Sắp xếp: Vua phá lưới</option>
+            <option value="wins">Sắp xếp: Số trận thắng</option>
+            <option value="going">Sắp xếp: Chuyên cần (đi đá)</option>
+            <option value="duty">Sắp xếp: Trực nhật</option>
+          </select>
+          <button onclick="exportStatsExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel (.xlsx)
+          </button>
+          <button onclick="exportStatsCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> Xuất CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-3 w-10 text-center">#</th>
+                <th class="px-3 py-3">Cầu thủ</th>
+                <th class="px-3 py-3 text-center">Bàn thắng</th>
+                <th class="px-3 py-3 text-center">Đi đá</th>
+                <th class="px-3 py-3 text-center">Trận thắng</th>
+                <th class="px-3 py-3 text-center">Trực nhật</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Bùng kèo</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Quên trực</th>
+                <th class="px-3 py-3 text-center stats-admin-col hidden">Quỹ năm 2027 (Tới T<span id="statsCurrMonthLabel">1</span>)</th>
+              </tr>
+            </thead>
+            <tbody id="statsLeaderboardBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Fund Legend -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center gap-4 text-xs">
+        <span class="font-bold text-slate-700">Chú thích màu vòng tròn trên Sa bàn & Chia đội:</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-sm inline-block"></span> Đội A (Đã đóng quỹ đủ)</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-blue-600 border-2 border-white border-dashed shadow-sm inline-block"></span> Đội A (Chưa đóng quỹ tháng hiện tại)</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white shadow-sm inline-block"></span> Đội B (Đã đóng quỹ đủ)</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-rose-600 border-2 border-white border-dashed shadow-sm inline-block"></span> Đội B (Chưa đóng quỹ tháng hiện tại)</span>
+      </div>
+    </section>
+
     <!-- TAB 3: MEMBERS -->
     <section id="section-members" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -260,6 +340,15 @@
         </div>
         <div id="addMemberBox" class="hidden flex items-center gap-2 flex-wrap">
           <input id="newMemberNumberInput" type="number" min="0" max="99" placeholder="Số áo" onkeydown="if(event.key==='Enter') addMember()" class="w-20 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          <select id="newMemberPos1Input" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" title="Vị trí ưu tiên 1">
+            <option value="">VT 1</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
+          <select id="newMemberPos2Input" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" title="Vị trí ưu tiên 2">
+            <option value="">VT 2</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
+          <select id="newMemberPos3Input" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" title="Vị trí ưu tiên 3">
+            <option value="">VT 3</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
           <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." onkeydown="if(event.key==='Enter') addMember()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
           <button onclick="addMember()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1">
             <i data-lucide="plus" class="w-4 h-4"></i> Thêm
@@ -274,7 +363,7 @@
       </div>
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-        <div id="membersGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+        <div id="membersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
     </section>
 
@@ -349,6 +438,58 @@
       <div class="flex justify-end gap-2">
         <button onclick="closeBulkAddModal()" class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Hủy</button>
         <button onclick="submitBulkAdd()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Thêm & Lưu Sheet</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- SUBSTITUTION (SWAP 1-1) MODAL -->
+  <div id="swapModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="swapModalTitle" class="text-base font-extrabold text-slate-800">Thay người chính xác 1-1</h3>
+        <button onclick="closeSwapModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="swapModalDesc" class="text-xs text-slate-500"></p>
+      <div id="swapModalList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+      <div class="flex justify-end">
+        <button onclick="closeSwapModal()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- EDIT 3 POSITIONS MODAL -->
+  <div id="posModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="posModalTitle" class="text-base font-extrabold text-slate-800">Chọn 3 vị trí ưu tiên</h3>
+        <button onclick="closePosModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500">Khi xếp đội hình sẽ ưu tiên lần lượt <b>Vị trí 1 → Vị trí 2 → Vị trí 3</b> nếu bị trùng.</p>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <label class="text-xs font-bold text-slate-700 w-24">Ưu tiên 1:</label>
+          <select id="modalPos1" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <option value="">-- Không chọn --</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <label class="text-xs font-bold text-slate-700 w-24">Ưu tiên 2:</label>
+          <select id="modalPos2" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <option value="">-- Không chọn --</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <label class="text-xs font-bold text-slate-700 w-24">Ưu tiên 3:</label>
+          <select id="modalPos3" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <option value="">-- Không chọn --</option><option value="GK">GK</option><option value="CB">CB</option><option value="LB">LB</option><option value="RB">RB</option><option value="CDM">CDM</option><option value="CM">CM</option><option value="CAM">CAM</option><option value="LM">LM</option><option value="RM">RM</option><option value="LW">LW</option><option value="RW">RW</option><option value="ST">ST</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closePosModal()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Hủy</button>
+        <button onclick="savePosModal()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">Lưu & Đồng bộ</button>
       </div>
     </div>
   </div>
@@ -543,6 +684,7 @@
       const btnLogin = document.getElementById("btnLogin");
       const btnLogout = document.getElementById("btnLogout");
       const tabSettings = document.getElementById("tab-settings");
+      const tabMembers = document.getElementById("tab-members");
       const pitchActions = document.getElementById("pitchActions");
       const divideActions = document.getElementById("divideActions");
       const addMemberBox = document.getElementById("addMemberBox");
@@ -553,6 +695,7 @@
         btnLogin.classList.add("hidden");
         btnLogout.classList.remove("hidden");
         tabSettings.classList.remove("hidden");
+        if (tabMembers) tabMembers.classList.remove("hidden");
         pitchActions.classList.remove("hidden");
         if (divideActions) divideActions.classList.remove("hidden");
         addMemberBox.classList.remove("hidden");
@@ -562,6 +705,7 @@
         btnLogin.classList.add("hidden");
         btnLogout.classList.remove("hidden");
         tabSettings.classList.add("hidden");
+        if (tabMembers) tabMembers.classList.add("hidden");
         pitchActions.classList.remove("hidden");
         if (divideActions) divideActions.classList.remove("hidden");
         addMemberBox.classList.add("hidden");
@@ -571,12 +715,16 @@
         btnLogin.classList.remove("hidden");
         btnLogout.classList.add("hidden");
         tabSettings.classList.add("hidden");
+        if (tabMembers) tabMembers.classList.add("hidden");
         pitchActions.classList.add("hidden");
         if (divideActions) divideActions.classList.add("hidden");
         addMemberBox.classList.add("hidden");
         if (membersAdminHint) membersAdminHint.classList.remove("hidden");
       }
-      if (currentRole !== "admin" && !document.getElementById("section-settings").classList.contains("hidden")) {
+      if (currentRole !== "admin" && (
+        !document.getElementById("section-settings").classList.contains("hidden") ||
+        !document.getElementById("section-members").classList.contains("hidden")
+      )) {
         switchTab("pitch");
       }
     }
@@ -587,7 +735,8 @@
 
     // Tabs
     function switchTab(tab) {
-      ["pitch", "divide", "weekly", "members", "settings"].forEach(t => {
+      if ((tab === "members" || tab === "settings") && currentRole !== "admin") return;
+      ["pitch", "divide", "weekly", "stats", "members", "settings"].forEach(t => {
         document.getElementById("section-" + t).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById("tab-" + t);
         if (t === tab) {
@@ -623,6 +772,34 @@
       }
     }
 
+    function getCurrentWeekMonth() {
+      const start = new Date(2027, 0, 1);
+      const d = new Date(start.getTime() + (currentWeek - 1) * 7 * 86400000);
+      return d.getMonth() + 1; // 1..12
+    }
+    function isFundUnpaid(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return false;
+      const fund = m.fund || { mode: "year", paidYear: false, paidMonths: 0 };
+      const mode = fund.mode || "year"; // "year" | "month"
+      if (mode === "year") {
+        return !fund.paidYear;
+      }
+      const paidMonths = Number(fund.paidMonths || 0);
+      const currMonth = getCurrentWeekMonth();
+      return paidMonths < currMonth;
+    }
+    function getTeamCircleClass(team, id) {
+      const unpaid = isFundUnpaid(id);
+      if (team === "A") {
+        return unpaid
+          ? "bg-blue-600 text-white border-white border-dashed"
+          : "bg-blue-600 text-white border-white";
+      }
+      return unpaid
+        ? "bg-rose-600 text-white border-white border-dashed"
+        : "bg-rose-600 text-white border-white";
+    }
     function getMemberName(id) {
       const m = state.members.find(x => x.id === id);
       return m ? m.name : "";
@@ -631,33 +808,212 @@
       const m = state.members.find(x => x.id === id);
       return (m && m.number !== undefined && m.number !== null && String(m.number).trim() !== "") ? String(m.number).trim() : "";
     }
+    const VALID_POSITIONS = ["GK", "CB", "LB", "RB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "ST"];
+    function getMemberPositions(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return [];
+      if (Array.isArray(m.positions)) {
+        return m.positions.map(p => String(p || "").trim().toUpperCase()).filter(Boolean).slice(0, 3);
+      }
+      if (m.position && String(m.position).trim() !== "") {
+        return [String(m.position).trim().toUpperCase()];
+      }
+      return [];
+    }
+    function getMemberPos(id) {
+      const arr = getMemberPositions(id);
+      return arr.length ? arr[0] : "";
+    }
+    function getPosGroup(pos) {
+      const p = (pos || "").toUpperCase();
+      if (p === "GK") return "GK";
+      if (["CB", "LB", "RB"].includes(p)) return "DF";
+      if (["CDM", "CM", "CAM", "LM", "RM"].includes(p)) return "MF";
+      if (["LW", "RW", "ST"].includes(p)) return "FW";
+      return "OTHER";
+    }
+    function getPosBadgeClass(pos) {
+      const g = getPosGroup(pos);
+      if (g === "GK") return "bg-amber-100 text-amber-800 border-amber-300";
+      if (g === "DF") return "bg-sky-100 text-sky-800 border-sky-300";
+      if (g === "MF") return "bg-emerald-100 text-emerald-800 border-emerald-300";
+      if (g === "FW") return "bg-rose-100 text-rose-800 border-rose-300";
+      return "bg-slate-100 text-slate-500 border-slate-200";
+    }
 
     function ensureDefaultPositions(wData) {
       const unassigned = wData.going.filter(id => wData.teams[id] !== "A" && wData.teams[id] !== "B");
       unassigned.forEach((id, i) => { wData.teams[id] = i % 2 === 0 ? "A" : "B"; });
 
-      const is7 = wData.pitchMode === 7;
-      // Sân 7: 1 GK + 2 DF + 3 MF + 1 FW = 7 người
-      // Sân 8: 1 GK + 3 DF + 2 MF + 2 FW = 8 người
-      const slotsA = is7
-        ? [[9,50],[22,30],[22,70],[34,20],[34,50],[34,80],[44,50]]
-        : [[9,50],[22,22],[22,50],[22,78],[35,28],[35,72],[44,40],[44,60],[30,36],[30,64]];
-      const slotsB = is7
-        ? [[91,50],[78,30],[78,70],[66,20],[66,50],[66,80],[56,50]]
-        : [[91,50],[78,22],[78,50],[78,78],[65,28],[65,72],[56,40],[56,60],[70,36],[70,64]];
+      const mode = wData.pitchMode || 8;
+      // Định nghĩa đội hình cho Đội A (Đội B tự động đối xứng qua giữa sân: x -> 100-x, y -> 100-y)
+      const FORMATIONS_A = {
+        6: [
+          { x: 9, y: 50, role: "GK", pref: ["GK"] },
+          { x: 22, y: 30, role: "DF", pref: ["LB", "CB"] },
+          { x: 22, y: 70, role: "DF", pref: ["RB", "CB"] },
+          { x: 34, y: 28, role: "MF", pref: ["LM", "CM", "CDM", "CAM"] },
+          { x: 34, y: 72, role: "MF", pref: ["RM", "CM", "CDM", "CAM"] },
+          { x: 44, y: 50, role: "FW", pref: ["ST", "CAM", "LW", "RW"] }
+        ],
+        7: [
+          { x: 9, y: 50, role: "GK", pref: ["GK"] },
+          { x: 22, y: 30, role: "DF", pref: ["LB", "CB"] },
+          { x: 22, y: 70, role: "DF", pref: ["RB", "CB"] },
+          { x: 34, y: 20, role: "MF", pref: ["LM", "LW", "CM"] },
+          { x: 34, y: 50, role: "MF", pref: ["CM", "CDM", "CAM"] },
+          { x: 34, y: 80, role: "MF", pref: ["RM", "RW", "CM"] },
+          { x: 44, y: 50, role: "FW", pref: ["ST", "CAM", "LW", "RW"] }
+        ],
+        8: [
+          { x: 9, y: 50, role: "GK", pref: ["GK"] },
+          { x: 22, y: 22, role: "DF", pref: ["LB", "CB"] },
+          { x: 22, y: 50, role: "DF", pref: ["CB"] },
+          { x: 22, y: 78, role: "DF", pref: ["RB", "CB"] },
+          { x: 35, y: 28, role: "MF", pref: ["LM", "CM", "CDM", "CAM"] },
+          { x: 35, y: 72, role: "MF", pref: ["RM", "CM", "CDM", "CAM"] },
+          { x: 44, y: 40, role: "FW", pref: ["ST", "LW", "CAM"] },
+          { x: 44, y: 60, role: "FW", pref: ["ST", "RW", "CAM"] }
+        ],
+        9: [
+          { x: 8, y: 50, role: "GK", pref: ["GK"] },
+          { x: 20, y: 22, role: "DF", pref: ["LB", "CB"] },
+          { x: 20, y: 50, role: "DF", pref: ["CB"] },
+          { x: 20, y: 78, role: "DF", pref: ["RB", "CB"] },
+          { x: 32, y: 20, role: "MF", pref: ["LM", "LW", "CM"] },
+          { x: 32, y: 50, role: "MF", pref: ["CM", "CDM", "CAM"] },
+          { x: 32, y: 80, role: "MF", pref: ["RM", "RW", "CM"] },
+          { x: 44, y: 38, role: "FW", pref: ["ST", "LW", "CAM"] },
+          { x: 44, y: 62, role: "FW", pref: ["ST", "RW", "CAM"] }
+        ],
+        10: [
+          { x: 8, y: 50, role: "GK", pref: ["GK"] },
+          { x: 19, y: 18, role: "DF", pref: ["LB", "CB"] },
+          { x: 19, y: 40, role: "DF", pref: ["CB"] },
+          { x: 19, y: 60, role: "DF", pref: ["CB"] },
+          { x: 19, y: 82, role: "DF", pref: ["RB", "CB"] },
+          { x: 32, y: 20, role: "MF", pref: ["LM", "LW", "CM"] },
+          { x: 32, y: 50, role: "MF", pref: ["CM", "CDM", "CAM"] },
+          { x: 32, y: 80, role: "MF", pref: ["RM", "RW", "CM"] },
+          { x: 44, y: 38, role: "FW", pref: ["ST", "LW", "CAM"] },
+          { x: 44, y: 62, role: "FW", pref: ["ST", "RW", "CAM"] }
+        ],
+        11: [
+          { x: 7, y: 50, role: "GK", pref: ["GK"] },
+          { x: 18, y: 16, role: "DF", pref: ["LB", "CB"] },
+          { x: 18, y: 38, role: "DF", pref: ["CB"] },
+          { x: 18, y: 62, role: "DF", pref: ["CB"] },
+          { x: 18, y: 84, role: "DF", pref: ["RB", "CB"] },
+          { x: 31, y: 16, role: "MF", pref: ["LM", "LW", "CM"] },
+          { x: 31, y: 38, role: "MF", pref: ["CDM", "CM", "CAM"] },
+          { x: 31, y: 62, role: "MF", pref: ["CM", "CDM", "CAM"] },
+          { x: 31, y: 84, role: "MF", pref: ["RM", "RW", "CM"] },
+          { x: 44, y: 38, role: "FW", pref: ["ST", "LW", "CAM"] },
+          { x: 44, y: 62, role: "FW", pref: ["ST", "RW", "CAM"] }
+        ],
+        12: [
+          { x: 7, y: 50, role: "GK", pref: ["GK"] },
+          { x: 17, y: 16, role: "DF", pref: ["LB", "CB"] },
+          { x: 17, y: 38, role: "DF", pref: ["CB"] },
+          { x: 17, y: 62, role: "DF", pref: ["CB"] },
+          { x: 17, y: 84, role: "DF", pref: ["RB", "CB"] },
+          { x: 29, y: 16, role: "MF", pref: ["LM", "LW", "CM"] },
+          { x: 29, y: 38, role: "MF", pref: ["CDM", "CM", "CAM"] },
+          { x: 29, y: 62, role: "MF", pref: ["CM", "CDM", "CAM"] },
+          { x: 29, y: 84, role: "MF", pref: ["RM", "RW", "CM"] },
+          { x: 43, y: 24, role: "FW", pref: ["LW", "ST", "LM"] },
+          { x: 44, y: 50, role: "FW", pref: ["ST", "CAM"] },
+          { x: 43, y: 76, role: "FW", pref: ["RW", "ST", "RM"] }
+        ]
+      };
+      const slotsA = FORMATIONS_A[mode] || FORMATIONS_A[8];
+      const slotsB = slotsA.map(s => ({ x: 100 - s.x, y: 100 - s.y, role: s.role, pref: s.pref }));
 
-      wData.going.filter(id => wData.teams[id] === "A").forEach((id, i) => {
-        if (!wData.positions[id]) {
-          const s = slotsA[i % slotsA.length];
-          wData.positions[id] = { x: s[0], y: s[1] };
+      const assignTeam = (teamIds, slots, teamLabel) => {
+        const limit = wData.pitchMode || 8;
+        const alreadyPlaced = teamIds.filter(id => !!wData.positions[id]);
+
+        // Khi chưa có ai được đặt vị trí (vừa "Chia đội ngẫu nhiên" hoặc "Xếp lại đội hình"),
+        // xét TOÀN BỘ cầu thủ trong đội (cả những người đang ở cuối mảng) để chọn người
+        // phù hợp nhất cho từng ô trên sân -> không bao giờ để CB ngồi dự bị khi CM/CAM phải đá CB.
+        const pool = alreadyPlaced.length === 0 ? [...teamIds] : teamIds.slice(0, limit).filter(id => !wData.positions[id]);
+        if (!pool.length) return;
+
+        const used = new Array(slots.length).fill(false);
+        alreadyPlaced.forEach(id => {
+          const p = wData.positions[id];
+          let bestIdx = -1, bestDist = 999;
+          slots.forEach((s, idx) => {
+            const d = Math.hypot(s.x - p.x, s.y - p.y);
+            if (d < 8 && d < bestDist) { bestDist = d; bestIdx = idx; }
+          });
+          if (bestIdx !== -1) used[bestIdx] = true;
+        });
+
+        const assigned = new Set();
+        const selectedStarters = [...alreadyPlaced];
+
+        const placePlayer = (id, slotIdx) => {
+          wData.positions[id] = { x: slots[slotIdx].x, y: slots[slotIdx].y };
+          used[slotIdx] = true;
+          assigned.add(id);
+          if (!selectedStarters.includes(id)) selectedStarters.push(id);
+        };
+
+        // Pass 1A -> 1B -> 2A -> 2B -> 3A -> 3B:
+        // Với mỗi mức ưu tiên (1 -> 2 -> 3):
+        //   - Vòng A: khớp CHÍNH XÁC vị trí đứng đầu của ô (s.pref[0] === fav)
+        //   - Vòng B: khớp vị trí phụ trong danh sách pref của ô (s.pref.includes(fav))
+        for (let tier = 0; tier < 3; tier++) {
+          pool.forEach(id => {
+            if (assigned.has(id)) return;
+            const fav = getMemberPositions(id)[tier];
+            if (!fav) return;
+            const idx = slots.findIndex((s, i) => !used[i] && s.pref[0] === fav);
+            if (idx !== -1) placePlayer(id, idx);
+          });
+          pool.forEach(id => {
+            if (assigned.has(id)) return;
+            const fav = getMemberPositions(id)[tier];
+            if (!fav) return;
+            const idx = slots.findIndex((s, i) => !used[i] && s.pref.includes(fav));
+            if (idx !== -1) placePlayer(id, idx);
+          });
         }
-      });
-      wData.going.filter(id => wData.teams[id] === "B").forEach((id, i) => {
-        if (!wData.positions[id]) {
-          const s = slotsB[i % slotsB.length];
-          wData.positions[id] = { x: s[0], y: s[1] };
+
+        // Pass 2: khớp theo tuyến (GK / DF / MF / FW) từ bất kỳ vị trí ưu tiên nào
+        for (let tier = 0; tier < 3; tier++) {
+          pool.forEach(id => {
+            if (assigned.has(id)) return;
+            const grp = getPosGroup(getMemberPositions(id)[tier]);
+            if (grp === "OTHER") return;
+            const idx = slots.findIndex((s, i) => !used[i] && s.role === grp);
+            if (idx !== -1) placePlayer(id, idx);
+          });
         }
-      });
+
+        // Pass 3: điền các ô còn trống nếu vẫn chưa đủ người
+        pool.forEach(id => {
+          if (assigned.has(id)) return;
+          const idx = slots.findIndex((s, i) => !used[i]);
+          if (idx !== -1) placePlayer(id, idx);
+        });
+
+        // Khi chọn đá chính từ toàn bộ teamIds, đồng bộ lại thứ tự trong wData.going
+        // để danh sách Đá chính / Dự bị bên ngoài khớp 100% với những người trên sân
+        if (alreadyPlaced.length === 0) {
+          const newOrder = [...selectedStarters, ...teamIds.filter(id => !selectedStarters.includes(id))];
+          let ptr = 0;
+          for (let i = 0; i < wData.going.length; i++) {
+            if (wData.teams[wData.going[i]] === teamLabel) {
+              wData.going[i] = newOrder[ptr++];
+            }
+          }
+        }
+      };
+
+      assignTeam(wData.going.filter(id => wData.teams[id] === "A"), slotsA, "A");
+      assignTeam(wData.going.filter(id => wData.teams[id] === "B"), slotsB, "B");
     }
 
     function setPitchMode(mode) {
@@ -672,12 +1028,25 @@
     function autoDivideTeams() {
       if (!canEditPitch()) return;
       const wData = state.weeks[currentWeek];
-      const shuffled = [...wData.going].sort(() => Math.random() - 0.5);
       wData.teams = {};
       wData.positions = {};
-      shuffled.forEach((id, i) => {
-        wData.teams[id] = i % 2 === 0 ? "A" : "B";
+
+      // Gom nhóm theo tuyến vị trí yêu thích để chia đều GK / DF / MF / FW cho 2 đội
+      const groups = { GK: [], DF: [], MF: [], FW: [], OTHER: [] };
+      wData.going.forEach(id => {
+        const g = getPosGroup(getMemberPos(id));
+        groups[g].push(id);
       });
+
+      let turn = 0; // xen kẽ A/B xuyên suốt các tuyến để tổng quân số luôn cân bằng
+      ["GK", "DF", "MF", "FW", "OTHER"].forEach(g => {
+        const shuffled = [...groups[g]].sort(() => Math.random() - 0.5);
+        shuffled.forEach(id => {
+          wData.teams[id] = (turn % 2 === 0) ? "A" : "B";
+          turn++;
+        });
+      });
+
       ensureDefaultPositions(wData);
       saveState();
       renderPitch();
@@ -725,12 +1094,12 @@
         node.className = `player-node flex flex-col items-center ${canEditPitch() ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`;
         node.style.left = pos.x + "%";
         node.style.top = pos.y + "%";
-        const badgeColor = team === "A" ? "bg-blue-600 border-white" : "bg-rose-600 border-white";
+        const badgeColor = getTeamCircleClass(team, id);
         const jerseyNum = getMemberNumber(id);
         const badgeText = jerseyNum !== "" ? jerseyNum : "";
         node.innerHTML = `
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md">${badgeText}</div>
-          <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${jerseyNum !== "" ? "#" + jerseyNum + " " : ""}${name}</span>
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md" ${isFundUnpaid(id) ? 'title="Chưa đóng quỹ tháng này"' : ''}>${badgeText}</div>
+          <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${getMemberPos(id) ? `<span class="text-amber-300 mr-0.5">${getMemberPos(id)}</span> ` : ""}${jerseyNum !== "" ? "#" + jerseyNum + " " : ""}${name}</span>
         `;
 
         if (canEditPitch()) {
@@ -817,8 +1186,33 @@
       draggedPlayerId = null;
     }
 
-    // ===== CHUYỂN ĐỔI ĐÁ CHÍNH <-> DỰ BỊ =====
-    function toggleStarterSub(id) {
+    // ===== THAY NGƯỜI CHÍNH XÁC 1-1 (ĐÁ CHÍNH <-> DỰ BỊ) =====
+    let swapSourceId = null;
+
+    function executeSwap(id1, id2) {
+      if (!canEditPitch()) return;
+      const wData = state.weeks[currentWeek];
+      const pos1 = wData.going.indexOf(id1);
+      const pos2 = wData.going.indexOf(id2);
+      if (pos1 === -1 || pos2 === -1) return;
+
+      // Hoán đổi vị trí trong mảng going
+      wData.going[pos1] = id2;
+      wData.going[pos2] = id1;
+
+      // Hoán đổi tọa độ trên sân (người vào sân thừa hưởng đúng vị trí người ra sân)
+      const p1 = wData.positions[id1] ? { ...wData.positions[id1] } : null;
+      const p2 = wData.positions[id2] ? { ...wData.positions[id2] } : null;
+      if (p1) wData.positions[id2] = p1; else delete wData.positions[id2];
+      if (p2) wData.positions[id1] = p2; else delete wData.positions[id1];
+
+      ensureDefaultPositions(wData);
+      saveState();
+      renderPitch();
+      renderDivideTab();
+    }
+
+    function openSwapModal(id) {
       if (!canEditPitch()) return;
       const wData = state.weeks[currentWeek];
       const team = wData.teams[id];
@@ -829,50 +1223,109 @@
       if (idxInTeam === -1) return;
 
       const isSub = idxInTeam >= limit;
-      if (isSub) {
-        // Đưa lên Đá chính: hoán đổi vị trí với người đá chính cuối cùng của đội đó (vị trí limit - 1)
-        const swapTargetId = teamIds[limit - 1];
-        const posSub = wData.going.indexOf(id);
-        const posStarter = wData.going.indexOf(swapTargetId);
-        if (posSub !== -1 && posStarter !== -1) {
-          // Hoán đổi vị trí trong mảng going
-          wData.going[posStarter] = id;
-          wData.going[posSub] = swapTargetId;
-          // Chuyển tọa độ trên sân của người bị thay sang cho người mới vào sân
-          if (wData.positions[swapTargetId]) {
-            wData.positions[id] = { ...wData.positions[swapTargetId] };
-            delete wData.positions[swapTargetId];
-          }
-        }
-      } else {
-        // Đưa xuống Dự bị: nếu đội có người dự bị thì hoán đổi với người dự bị đầu tiên (vị trí limit)
-        // nếu chưa đủ người dự bị thì đẩy xuống cuối danh sách của đội
-        const subIds = teamIds.slice(limit);
-        if (subIds.length > 0) {
-          const firstSubId = subIds[0];
-          const posStarter = wData.going.indexOf(id);
-          const posSub = wData.going.indexOf(firstSubId);
-          if (posStarter !== -1 && posSub !== -1) {
-            wData.going[posStarter] = firstSubId;
-            wData.going[posSub] = id;
-            if (wData.positions[id]) {
-              wData.positions[firstSubId] = { ...wData.positions[id] };
-              delete wData.positions[id];
-            }
-          }
-        } else {
-          // Đẩy xuống cuối danh sách (không đủ người để xuống ghế dự bị thực tế)
-          const pos = wData.going.indexOf(id);
-          if (pos !== -1) {
-            wData.going.splice(pos, 1);
-            wData.going.push(id);
-          }
-        }
+      const targets = isSub ? teamIds.slice(0, limit) : teamIds.slice(limit);
+      if (!targets.length) {
+        alert(isSub ? "Chưa có cầu thủ đá chính để thay." : "Đội này chưa có cầu thủ dự bị để thay vào.");
+        return;
       }
-      ensureDefaultPositions(wData);
-      saveState();
-      renderPitch();
-      renderDivideTab();
+
+      swapSourceId = id;
+      const srcName = getMemberName(id);
+      const srcNum = getMemberNumber(id);
+      const srcLabel = (srcNum !== "" ? "#" + srcNum + " " : "") + srcName;
+
+      document.getElementById("swapModalTitle").textContent = isSub
+        ? `Đưa ${srcName} lên Đá chính`
+        : `Thay ${srcName} ra Dự bị`;
+      document.getElementById("swapModalDesc").innerHTML = isSub
+        ? `Chọn cầu thủ <b>Đá chính</b> của Đội ${team} sẽ ra nghỉ để nhường chỗ cho <b>${srcLabel}</b>:`
+        : `Chọn cầu thủ <b>Dự bị</b> của Đội ${team} sẽ vào sân thay cho <b>${srcLabel}</b>:`;
+
+      const srcPositions = getMemberPositions(id);
+      const srcMainPos = srcPositions[0] || "";
+      const srcGroup = getPosGroup(srcMainPos);
+
+      // Chấm điểm mức độ phù hợp vị trí giữa cầu thủ cần thay và các ứng viên
+      const getMatchInfo = (tid) => {
+        const tPos = getMemberPositions(tid);
+        if (!srcMainPos || !tPos.length) {
+          return { score: 0, label: "", badgeClass: "" };
+        }
+        // Ưu tiên 1: trùng đúng vị trí chính (VT1)
+        if (tPos[0] === srcMainPos) {
+          return { score: 4, label: "Đúng VT1", badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300" };
+        }
+        // Ưu tiên 2: trùng VT2 hoặc VT3
+        if (tPos[1] === srcMainPos || tPos[2] === srcMainPos) {
+          const tier = tPos[1] === srcMainPos ? "VT2" : "VT3";
+          return { score: 3, label: `Đá được (${tier})`, badgeClass: "bg-sky-100 text-sky-800 border-sky-300" };
+        }
+        // Ưu tiên 3: trùng với VT2/VT3 của người cần thay hoặc cùng tuyến (GK/DF/MF/FW)
+        if (srcPositions.some(p => tPos.includes(p))) {
+          return { score: 2, label: "Đá chéo VT", badgeClass: "bg-amber-100 text-amber-800 border-amber-300" };
+        }
+        if (srcGroup !== "OTHER" && tPos.some(p => getPosGroup(p) === srcGroup)) {
+          return { score: 1, label: "Cùng tuyến", badgeClass: "bg-slate-100 text-slate-700 border-slate-300" };
+        }
+        return { score: 0, label: "", badgeClass: "" };
+      };
+
+      const sortedTargets = targets
+        .map(tid => ({ tid, match: getMatchInfo(tid), positions: getMemberPositions(tid) }))
+        .sort((a, b) => b.match.score - a.match.score);
+
+      const listEl = document.getElementById("swapModalList");
+      listEl.innerHTML = sortedTargets.map(({ tid, match, positions }) => {
+        const circleClass = getTeamCircleClass(team, tid) + " border";
+        const tName = getMemberName(tid);
+        const tNum = getMemberNumber(tid);
+        const posBadges = positions.map((p, i) =>
+          `<span class="px-1 py-0.5 rounded border text-[9px] font-extrabold ${i === 0 ? getPosBadgeClass(p) : "bg-slate-100 text-slate-600 border-slate-200"}">${p}</span>`
+        ).join(" ");
+        const matchTag = match.label
+          ? `<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${match.badgeClass} shrink-0">${match.label}</span>`
+          : "";
+        return `
+          <button onclick="confirmSwap('${tid}')"
+                  class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border ${match.score >= 3 ? "border-emerald-300 bg-emerald-50/40" : "border-slate-200"} hover:border-emerald-400 hover:bg-emerald-50 transition text-left">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-7 h-7 rounded-full ${circleClass} font-extrabold text-xs flex items-center justify-center shrink-0">${tNum}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-semibold text-slate-800 truncate">${tName}</span>
+                  ${matchTag}
+                </div>
+                ${posBadges ? `<div class="flex items-center gap-1 mt-0.5 flex-wrap">${posBadges}</div>` : ""}
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0">Chọn thay</span>
+          </button>
+        `;
+      }).join("");
+
+      const modal = document.getElementById("swapModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function confirmSwap(targetId) {
+      if (swapSourceId && targetId) {
+        executeSwap(swapSourceId, targetId);
+      }
+      closeSwapModal();
+    }
+
+    function closeSwapModal() {
+      swapSourceId = null;
+      const modal = document.getElementById("swapModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    // Giữ tên hàm cũ để tương thích
+    function toggleStarterSub(id) {
+      openSwapModal(id);
     }
 
     function renderDivideTab() {
@@ -894,15 +1347,15 @@
         const name = getMemberName(id);
         const num = getMemberNumber(id);
         const isSub = idx >= limit;
-        const circleClass = isA ? "bg-blue-600" : "bg-rose-600";
+        const circleClass = getTeamCircleClass(team, id) + " border";
         const borderClass = isA ? "border-blue-200 hover:border-blue-400" : "border-rose-200 hover:border-rose-400";
         const subBadge = isSub ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Dự bị</span>` : "";
         return `
           <div draggable="${canEditPitch()}" ondragstart="handleDragStart(event, '${id}')"
                class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border ${borderClass} shadow-sm ${canEditPitch() ? "cursor-grab active:cursor-grabbing" : "cursor-default"}">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-7 h-7 rounded-full ${circleClass} text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">${num}</div>
-              <span class="text-sm font-semibold text-slate-800 truncate">${name}${subBadge}</span>
+              <div class="w-7 h-7 rounded-full ${circleClass} font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">${num}</div>
+              <span class="text-sm font-semibold text-slate-800 truncate">${name}${getMemberPos(id) ? ` <span class="ml-1 px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${getPosBadgeClass(getMemberPos(id))}">${getMemberPos(id)}</span>` : ""}${subBadge}</span>
             </div>
             ${canEditPitch() ? `
               <div class="flex items-center gap-1 shrink-0">
@@ -925,12 +1378,13 @@
 
     function renderPitch() {
       const wData = state.weeks[currentWeek];
-      document.getElementById("btnMode7").className = wData.pitchMode === 7
-        ? "px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white"
-        : "px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700";
-      document.getElementById("btnMode8").className = wData.pitchMode === 8
-        ? "px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white"
-        : "px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700";
+      [6, 7, 8, 9, 10, 11, 12].forEach(m => {
+        const btn = document.getElementById("btnMode" + m);
+        if (!btn) return;
+        btn.className = (wData.pitchMode || 8) === m
+          ? "px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white"
+          : "px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700";
+      });
 
       renderPitchContainer("pitchPlayers", "mainPitch");
       if (document.getElementById("tacticsFullscreenModal").classList.contains("active")) {
@@ -951,7 +1405,7 @@
         const subBadge = isSub ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Dự bị</span>` : "";
         return `
         <li class="flex items-center justify-between ${isSub ? "bg-amber-50/60 border-amber-200" : "bg-slate-50 border-slate-100"} px-2.5 py-1.5 rounded-lg border">
-          <span class="font-semibold text-slate-800">${getMemberNumber(id) !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold">#${getMemberNumber(id)}</span>` : ""}${getMemberName(id)}${subBadge}</span>
+          <span class="font-semibold text-slate-800">${getMemberNumber(id) !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold">#${getMemberNumber(id)}</span>` : ""}${getMemberName(id)}${getMemberPos(id) ? ` <span class="ml-1 px-1 py-0.5 rounded border text-[9px] font-extrabold ${getPosBadgeClass(getMemberPos(id))}">${getMemberPos(id)}</span>` : ""}${subBadge}</span>
           ${canEditPitch() ? `
             <div class="flex items-center gap-1.5 shrink-0">
               ${isSub
@@ -1106,7 +1560,14 @@
     function renderWeekly() {
       const wData = state.weeks[currentWeek];
       const dis = currentRole !== "admin" ? "disabled" : "";
-      document.getElementById("weeklyTableBody").innerHTML = state.members.map((m, idx) => `
+      const list = currentRole === "admin"
+        ? state.members
+        : state.members.filter(m => wData.going.includes(m.id) || wData.duty.includes(m.id));
+      if (!list.length) {
+        document.getElementById("weeklyTableBody").innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-sm text-slate-400 italic">Chưa có thành viên nào được điểm danh hoặc phân công trực nhật tuần này.</td></tr>';
+        return;
+      }
+      document.getElementById("weeklyTableBody").innerHTML = list.map((m, idx) => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5 text-center text-slate-400 font-semibold">${idx + 1}</td>
           <td class="px-4 py-2.5 font-semibold text-slate-800">${(m.number !== undefined && String(m.number).trim() !== "") ? `<span class="inline-block min-w-[24px] text-center mr-1.5 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-extrabold">#${m.number}</span>` : ""}${m.name}</td>
@@ -1126,12 +1587,62 @@
       if (currentRole !== "admin") return;
       const inp = document.getElementById("newMemberInput");
       const numInp = document.getElementById("newMemberNumberInput");
+      const p1 = (document.getElementById("newMemberPos1Input")?.value || "").trim().toUpperCase();
+      const p2 = (document.getElementById("newMemberPos2Input")?.value || "").trim().toUpperCase();
+      const p3 = (document.getElementById("newMemberPos3Input")?.value || "").trim().toUpperCase();
       const name = inp.value.trim();
       const number = numInp ? numInp.value.trim() : "";
       if (!name) return;
-      state.members.push({ id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000), name, number });
+      const positions = [p1, p2, p3].filter(Boolean);
+      state.members.push({
+        id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        name,
+        number,
+        position: positions[0] || "",
+        positions
+      });
       inp.value = "";
       if (numInp) numInp.value = "";
+      ["newMemberPos1Input", "newMemberPos2Input", "newMemberPos3Input"].forEach(elId => {
+        const el = document.getElementById(elId);
+        if (el) el.value = "";
+      });
+      saveState();
+      renderAll();
+    }
+    let editingPosMemberId = null;
+    function setMemberPos(id) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      editingPosMemberId = id;
+      const arr = getMemberPositions(id);
+      document.getElementById("posModalTitle").textContent = `3 vị trí ưu tiên: ${m.name}`;
+      document.getElementById("modalPos1").value = arr[0] || "";
+      document.getElementById("modalPos2").value = arr[1] || "";
+      document.getElementById("modalPos3").value = arr[2] || "";
+      const modal = document.getElementById("posModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+    function closePosModal() {
+      editingPosMemberId = null;
+      const modal = document.getElementById("posModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+    function savePosModal() {
+      if (currentRole !== "admin" || !editingPosMemberId) return;
+      const m = state.members.find(x => x.id === editingPosMemberId);
+      if (!m) return;
+      const p1 = document.getElementById("modalPos1").value.trim().toUpperCase();
+      const p2 = document.getElementById("modalPos2").value.trim().toUpperCase();
+      const p3 = document.getElementById("modalPos3").value.trim().toUpperCase();
+      const positions = [p1, p2, p3].filter(Boolean);
+      m.positions = positions;
+      m.position = positions[0] || "";
+      closePosModal();
       saveState();
       renderAll();
     }
@@ -1226,10 +1737,12 @@
             <span class="text-xs text-slate-400 mr-1.5 shrink-0">${idx+1}.</span>
             ${numBadge}
             <span class="text-sm font-semibold text-slate-800 truncate">${m.name}</span>
+            ${getMemberPositions(m.id).map((p, i) => `<span class="ml-1 px-1.5 py-0.5 rounded border text-[9px] font-extrabold shrink-0 ${i === 0 ? getPosBadgeClass(p) : "bg-slate-100 text-slate-600 border-slate-200"}" title="Ưu tiên ${i+1}">${p}</span>`).join("")}
           </div>
           ${currentRole === "admin" ? `
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="setMemberNumber('${m.id}')" class="text-emerald-700 hover:text-emerald-900 text-xs font-bold">Số áo</button>
+              <button onclick="setMemberPos('${m.id}')" class="text-amber-700 hover:text-amber-900 text-xs font-bold">Vị trí</button>
+              <button onclick="setMemberNumber('${m.id}')" class="text-emerald-700 hover:text-emerald-900 text-xs font-bold">Số</button>
               <button onclick="editMember('${m.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-bold">Sửa</button>
               <button onclick="removeMember('${m.id}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Xóa</button>
             </div>
@@ -1299,11 +1812,394 @@
       document.getElementById("summaryDuty").textContent = dutyNames.length ? dutyNames.join(", ") : "Chưa chọn";
     }
 
+
+    // ===== THỐNG KÊ, KHEN THƯỞNG & QUỸ NĂM/THÁNG =====
+    function ensureWeekStats(wData) {
+      if (wData.scoreA === undefined) wData.scoreA = "";
+      if (wData.scoreB === undefined) wData.scoreB = "";
+      if (!wData.goals) wData.goals = {};
+      if (!wData.noShow) wData.noShow = [];
+      if (!wData.missedDuty) wData.missedDuty = [];
+    }
+    function saveMatchScore() {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      const a = document.getElementById("inputScoreA").value.trim();
+      const b = document.getElementById("inputScoreB").value.trim();
+      wData.scoreA = a === "" ? "" : Math.max(0, parseInt(a, 10) || 0);
+      wData.scoreB = b === "" ? "" : Math.max(0, parseInt(b, 10) || 0);
+      saveState();
+      renderStats();
+    }
+    function changeGoal(id, delta) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      const cur = Number(wData.goals[id] || 0);
+      const next = Math.max(0, cur + delta);
+      if (next === 0) delete wData.goals[id];
+      else wData.goals[id] = next;
+      saveState();
+      renderStats();
+    }
+    function toggleNoShow(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.noShow.includes(id)) wData.noShow = wData.noShow.filter(x => x !== id);
+      else wData.noShow.push(id);
+      saveState();
+      renderStats();
+    }
+    function toggleMissedDuty(id) {
+      if (currentRole !== "admin") return;
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (wData.missedDuty.includes(id)) wData.missedDuty = wData.missedDuty.filter(x => x !== id);
+      else wData.missedDuty.push(id);
+      saveState();
+      renderStats();
+    }
+    function setFundMode(id, mode) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      if (!m.fund) m.fund = { mode: "year", paidYear: false, paidMonths: 0 };
+      m.fund.mode = mode;
+      saveState();
+      renderAll();
+    }
+    function toggleFundPaidYear(id) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      if (!m.fund) m.fund = { mode: "year", paidYear: false, paidMonths: 0 };
+      m.fund.paidYear = !m.fund.paidYear;
+      saveState();
+      renderAll();
+    }
+    function setFundPaidMonths(id, val) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      if (!m.fund) m.fund = { mode: "month", paidYear: false, paidMonths: 0 };
+      m.fund.paidMonths = Math.max(0, Math.min(12, parseInt(val, 10) || 0));
+      saveState();
+      renderAll();
+    }
+    function renderStats() {
+      const isAdmin = currentRole === "admin";
+      const currMonth = getCurrentWeekMonth();
+      const monthLabel = document.getElementById("statsCurrMonthLabel");
+      if (monthLabel) monthLabel.textContent = currMonth;
+
+      const editor = document.getElementById("statsWeeklyEditor");
+      const adminHint = document.getElementById("statsAdminHint");
+      if (editor) editor.classList.toggle("hidden", !isAdmin);
+      if (adminHint) adminHint.classList.toggle("hidden", isAdmin);
+      document.querySelectorAll(".stats-admin-col").forEach(el => {
+        el.classList.toggle("hidden", !isAdmin);
+      });
+
+      const wData = state.weeks[currentWeek];
+      ensureWeekStats(wData);
+      if (isAdmin && editor) {
+        document.getElementById("statsWeekLabel").textContent = WEEKS[currentWeek - 1];
+        document.getElementById("inputScoreA").value = wData.scoreA !== "" ? wData.scoreA : "";
+        document.getElementById("inputScoreB").value = wData.scoreB !== "" ? wData.scoreB : "";
+        const weekIds = Array.from(new Set([...(wData.going || []), ...(wData.duty || [])]));
+        const listEl = document.getElementById("statsWeeklyPlayersList");
+        if (!weekIds.length) {
+          listEl.innerHTML = '<div class="col-span-full text-xs text-slate-400 italic py-2">Tuần này chưa có thành viên đi đá hoặc trực nhật.</div>';
+        } else {
+          listEl.innerHTML = weekIds.map(id => {
+            const goals = Number(wData.goals[id] || 0);
+            const isDuty = (wData.duty || []).includes(id);
+            const isGoing = (wData.going || []).includes(id);
+            const isNoShow = (wData.noShow || []).includes(id);
+            const isMissed = (wData.missedDuty || []).includes(id);
+            const team = wData.teams[id] || "";
+            return `
+              <div class="flex flex-col gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-800 truncate">${getMemberName(id)} ${team ? `<span class="text-[10px] px-1 py-0.5 rounded ${team==="A"?"bg-blue-100 text-blue-700":"bg-rose-100 text-rose-700"}">Đội ${team}</span>` : ""}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span class="text-[10px] text-slate-500">Bàn:</span>
+                    <button onclick="changeGoal('${id}', -1)" class="w-5 h-5 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                    <span class="w-5 text-center font-extrabold text-emerald-700">${goals}</span>
+                    <button onclick="changeGoal('${id}', 1)" class="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold">+</button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 flex-wrap">
+                  ${isGoing ? `<label class="inline-flex items-center gap-1 cursor-pointer text-rose-700"><input type="checkbox" class="accent-rose-600" ${isNoShow ? "checked" : ""} onchange="toggleNoShow('${id}')" /> Đăng ký mà vắng</label>` : ""}
+                  ${isDuty ? `<label class="inline-flex items-center gap-1 cursor-pointer text-amber-700"><input type="checkbox" class="accent-amber-600" ${isMissed ? "checked" : ""} onchange="toggleMissedDuty('${id}')" /> Quên trực nhật</label>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      // Tính bảng tổng hợp 52 tuần
+      const totals = {};
+      state.members.forEach(m => {
+        totals[m.id] = { id: m.id, name: m.name, num: getMemberNumber(m.id), goals: 0, going: 0, wins: 0, duty: 0, noShow: 0, missedDuty: 0, fund: m.fund || null };
+      });
+      Object.values(state.weeks).forEach(w => {
+        if (!w) return;
+        const sA = w.scoreA !== undefined && w.scoreA !== "" ? Number(w.scoreA) : null;
+        const sB = w.scoreB !== undefined && w.scoreB !== "" ? Number(w.scoreB) : null;
+        const winTeam = (sA !== null && sB !== null) ? (sA > sB ? "A" : (sB > sA ? "B" : null)) : null;
+        (w.going || []).forEach(id => {
+          if (!totals[id]) return;
+          totals[id].going++;
+          if (winTeam && w.teams && w.teams[id] === winTeam) totals[id].wins++;
+        });
+        (w.duty || []).forEach(id => {
+          if (!totals[id]) return;
+          totals[id].duty++;
+        });
+        if (w.goals) {
+          Object.entries(w.goals).forEach(([id, g]) => {
+            if (totals[id]) totals[id].goals += Number(g || 0);
+          });
+        }
+        (w.noShow || []).forEach(id => {
+          if (totals[id]) totals[id].noShow++;
+        });
+        (w.missedDuty || []).forEach(id => {
+          if (totals[id]) totals[id].missedDuty++;
+        });
+      });
+
+      const sortKey = document.getElementById("statsSortSelect")?.value || "goals";
+      const rows = Object.values(totals).sort((a, b) => (b[sortKey] - a[sortKey]) || (b.going - a.going));
+      const tbody = document.getElementById("statsLeaderboardBody");
+      if (!tbody) return;
+      tbody.innerHTML = rows.map((r, idx) => {
+        const fund = r.fund || { mode: "year", paidYear: false, paidMonths: 0 };
+        const unpaid = isFundUnpaid(r.id);
+        let fundHtml = "";
+        if (isAdmin) {
+          const monthOpts = Array.from({ length: 13 }, (_, i) => `<option value="${i}" ${Number(fund.paidMonths || 0) === i ? "selected" : ""}>${i}/12 th</option>`).join("");
+          fundHtml = `
+            <td class="px-3 py-2 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <select onchange="setFundMode('${r.id}', this.value)" class="border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white">
+                  <option value="year" ${fund.mode !== "month" ? "selected" : ""}>Năm</option>
+                  <option value="month" ${fund.mode === "month" ? "selected" : ""}>Tháng</option>
+                </select>
+                ${fund.mode === "month"
+                  ? `<select onchange="setFundPaidMonths('${r.id}', this.value)" class="border rounded px-1 py-0.5 text-[11px] font-bold ${unpaid ? "border-rose-300 bg-rose-50 text-rose-700" : "border-emerald-300 bg-emerald-50 text-emerald-700"}">${monthOpts}</select>`
+                  : `<label class="inline-flex items-center gap-1 cursor-pointer text-[11px] font-bold ${unpaid ? "text-rose-700" : "text-emerald-700"}"><input type="checkbox" class="accent-emerald-600" ${fund.paidYear ? "checked" : ""} onchange="toggleFundPaidYear('${r.id}')" /> ${fund.paidYear ? "Đã đóng" : "Chưa đóng"}</label>`
+                }
+              </div>
+            </td>
+          `;
+        }
+        return `
+          <tr class="hover:bg-slate-50 ${isAdmin && unpaid ? "bg-rose-50/40" : ""}">
+            <td class="px-3 py-2 text-center text-slate-400 font-semibold">${idx + 1}</td>
+            <td class="px-3 py-2 font-semibold text-slate-800">${r.num !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold">#${r.num}</span>` : ""}${r.name}</td>
+            <td class="px-3 py-2 text-center font-extrabold text-emerald-700">${r.goals}</td>
+            <td class="px-3 py-2 text-center font-semibold text-slate-700">${r.going}</td>
+            <td class="px-3 py-2 text-center font-semibold text-blue-700">${r.wins}</td>
+            <td class="px-3 py-2 text-center font-semibold text-amber-700">${r.duty}</td>
+            ${isAdmin ? `
+              <td class="px-3 py-2 text-center font-bold ${r.noShow ? "text-rose-600" : "text-slate-300"}">${r.noShow}</td>
+              <td class="px-3 py-2 text-center font-bold ${r.missedDuty ? "text-amber-600" : "text-slate-300"}">${r.missedDuty}</td>
+              ${fundHtml}
+            ` : ""}
+          </tr>
+        `;
+      }).join("");
+    }
+    function exportStatsCSV() {
+      const header = ["Thành viên", "Bàn thắng", "Đi đá", "Trận thắng", "Trực nhật", "Bùng kèo", "Quên trực", "Hình thức quỹ", "Trạng thái quỹ"];
+      const totals = {};
+      state.members.forEach(m => {
+        totals[m.id] = { id: m.id, name: m.name, goals: 0, going: 0, wins: 0, duty: 0, noShow: 0, missedDuty: 0, fund: m.fund || { mode: "year", paidYear: false, paidMonths: 0 } };
+      });
+      Object.values(state.weeks).forEach(w => {
+        if (!w) return;
+        const sA = w.scoreA !== undefined && w.scoreA !== "" ? Number(w.scoreA) : null;
+        const sB = w.scoreB !== undefined && w.scoreB !== "" ? Number(w.scoreB) : null;
+        const winTeam = (sA !== null && sB !== null) ? (sA > sB ? "A" : (sB > sA ? "B" : null)) : null;
+        (w.going || []).forEach(id => {
+          if (!totals[id]) return;
+          totals[id].going++;
+          if (winTeam && w.teams && w.teams[id] === winTeam) totals[id].wins++;
+        });
+        (w.duty || []).forEach(id => { if (totals[id]) totals[id].duty++; });
+        if (w.goals) Object.entries(w.goals).forEach(([id, g]) => { if (totals[id]) totals[id].goals += Number(g || 0); });
+        (w.noShow || []).forEach(id => { if (totals[id]) totals[id].noShow++; });
+        (w.missedDuty || []).forEach(id => { if (totals[id]) totals[id].missedDuty++; });
+      });
+      const rows = [header, ...Object.values(totals).map(r => [
+        r.name, r.goals, r.going, r.wins, r.duty, r.noShow, r.missedDuty,
+        r.fund.mode === "month" ? "Theo tháng" : "Theo năm",
+        r.fund.mode === "month" ? `${r.fund.paidMonths || 0}/12 tháng` : (r.fund.paidYear ? "Đã đóng đủ" : "Chưa đóng")
+      ])];
+      const csv = "\uFEFF" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Vinakul_2027_Tong_ket_khen_thuong_va_quy.csv";
+      a.click();
+    }
+    function exportStatsExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("Thư viện xuất Excel đang tải, vui lòng thử lại sau vài giây hoặc kiểm tra kết nối mạng.");
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Tong_Hop_2027
+      const totals = {};
+      state.members.forEach(m => {
+        totals[m.id] = {
+          id: m.id,
+          name: m.name,
+          num: getMemberNumber(m.id),
+          goals: 0,
+          going: 0,
+          wins: 0,
+          duty: 0,
+          noShow: 0,
+          missedDuty: 0,
+          fund: m.fund || { mode: "year", paidYear: false, paidMonths: 0 }
+        };
+      });
+
+      const detailRows = [[
+        "Tuần", "Khoảng ngày", "Tỉ số A", "Tỉ số B", "Thành viên",
+        "Số áo", "Vị trí", "Đội", "Đi đá (1/0)", "Trận thắng (1/0)",
+        "Bàn thắng", "Trực nhật (1/0)", "Bùng kèo (1/0)", "Quên trực (1/0)"
+      ]];
+
+      WEEKS.forEach((wLabel, idx) => {
+        const wNum = idx + 1;
+        const w = state.weeks[wNum];
+        if (!w) return;
+        const sA = w.scoreA !== undefined && w.scoreA !== "" ? Number(w.scoreA) : null;
+        const sB = w.scoreB !== undefined && w.scoreB !== "" ? Number(w.scoreB) : null;
+        const winTeam = (sA !== null && sB !== null) ? (sA > sB ? "A" : (sB > sA ? "B" : null)) : null;
+
+        const goingSet = new Set(w.going || []);
+        const dutySet = new Set(w.duty || []);
+        const noShowSet = new Set(w.noShow || []);
+        const missedSet = new Set(w.missedDuty || []);
+        const goalsMap = w.goals || {};
+        const weekIds = Array.from(new Set([...goingSet, ...dutySet, ...Object.keys(goalsMap)]));
+
+        const datePart = wLabel.includes(" (") ? wLabel.split(" (")[1].replace(")", "") : "";
+
+        weekIds.forEach(id => {
+          const m = state.members.find(x => x.id === id);
+          if (!m) return;
+          const isGoing = goingSet.has(id) ? 1 : 0;
+          const isDuty = dutySet.has(id) ? 1 : 0;
+          const isNoShow = noShowSet.has(id) ? 1 : 0;
+          const isMissed = missedSet.has(id) ? 1 : 0;
+          const g = Number(goalsMap[id] || 0);
+          const team = (w.teams && w.teams[id]) ? w.teams[id] : "";
+          const isWin = (isGoing && winTeam && team === winTeam) ? 1 : 0;
+
+          if (totals[id]) {
+            if (isGoing) totals[id].going++;
+            if (isWin) totals[id].wins++;
+            if (isDuty) totals[id].duty++;
+            if (isNoShow) totals[id].noShow++;
+            if (isMissed) totals[id].missedDuty++;
+            totals[id].goals += g;
+          }
+
+          detailRows.push([
+            "W" + wNum,
+            datePart,
+            sA !== null ? sA : "",
+            sB !== null ? sB : "",
+            m.name,
+            getMemberNumber(id),
+            getMemberPos(id),
+            team,
+            isGoing,
+            isWin,
+            g,
+            isDuty,
+            isNoShow,
+            isMissed
+          ]);
+        });
+      });
+
+      const summaryRows = [[
+        "STT", "Thành viên", "Số áo", "Bàn thắng", "Đi đá", "Trận thắng",
+        "Trực nhật", "Bùng kèo", "Quên trực", "Hình thức quỹ", "Trạng thái quỹ"
+      ]];
+      Object.values(totals).forEach((r, idx) => {
+        summaryRows.push([
+          idx + 1,
+          r.name,
+          r.num,
+          r.goals,
+          r.going,
+          r.wins,
+          r.duty,
+          r.noShow,
+          r.missedDuty,
+          r.fund.mode === "month" ? "Theo tháng" : "Theo năm",
+          r.fund.mode === "month" ? `${r.fund.paidMonths || 0}/12 tháng` : (r.fund.paidYear ? "Đã đóng đủ" : "Chưa đóng")
+        ]);
+      });
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+      wsSummary["!cols"] = [
+        { wch: 6 }, { wch: 22 }, { wch: 8 }, { wch: 11 }, { wch: 9 },
+        { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 14 }, { wch: 16 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Tong_Hop_2027");
+
+      const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
+      wsDetail["!cols"] = [
+        { wch: 8 }, { wch: 18 }, { wch: 9 }, { wch: 9 }, { wch: 22 },
+        { wch: 8 }, { wch: 9 }, { wch: 7 }, { wch: 11 }, { wch: 13 },
+        { wch: 10 }, { wch: 12 }, { wch: 11 }, { wch: 11 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsDetail, "Chi_Tiet_Tung_Tuan");
+
+      // Sheet 3: Ma_Tran_52_Tuan
+      const matrixHeader = ["STT", "Thành viên", ...WEEKS.map((_, i) => "W" + (i + 1)), "Tổng buổi đá"];
+      const matrixRows = [matrixHeader];
+      state.members.forEach((m, idx) => {
+        let totalGoing = 0;
+        const row = [idx + 1, m.name];
+        WEEKS.forEach((_, wIdx) => {
+          const w = state.weeks[wIdx + 1];
+          const g = w && w.going && w.going.includes(m.id);
+          const d = w && w.duty && w.duty.includes(m.id);
+          if (g) totalGoing++;
+          row.push(g && d ? "XT" : (g ? "X" : (d ? "T" : "")));
+        });
+        row.push(totalGoing);
+        matrixRows.push(row);
+      });
+
+      const wsMatrix = XLSX.utils.aoa_to_sheet(matrixRows);
+      wsMatrix["!cols"] = [{ wch: 5 }, { wch: 20 }, ...WEEKS.map(() => ({ wch: 5 })), { wch: 12 }];
+      XLSX.utils.book_append_sheet(wb, wsMatrix, "Ma_Tran_52_Tuan");
+
+      XLSX.writeFile(wb, "Vinakul_2027_Thong_Ke_Thuc_Te.xlsx");
+    }
+
+
     function renderAll() {
       renderSummary();
       renderPitch();
       renderDivideTab();
       renderWeekly();
+      renderStats();
       renderMembers();
       if (window.lucide) lucide.createIcons();
     }
