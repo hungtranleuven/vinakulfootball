@@ -218,6 +218,7 @@
           <p class="text-xs text-slate-500">Hiện có <b id="totalMembersCount">0</b> thành viên. <span id="membersAdminHint" class="text-amber-700 font-semibold">(Đăng nhập <b>Admin</b> để thêm, sửa hoặc xóa thành viên)</span></p>
         </div>
         <div id="addMemberBox" class="hidden flex items-center gap-2 flex-wrap">
+          <input id="newMemberNumberInput" type="number" min="0" max="99" placeholder="Số áo" onkeydown="if(event.key==='Enter') addMember()" class="w-20 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
           <input id="newMemberInput" type="text" placeholder="Nhập tên thành viên mới..." onkeydown="if(event.key==='Enter') addMember()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
           <button onclick="addMember()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1">
             <i data-lucide="plus" class="w-4 h-4"></i> Thêm
@@ -581,6 +582,10 @@
       const m = state.members.find(x => x.id === id);
       return m ? m.name : "";
     }
+    function getMemberNumber(id) {
+      const m = state.members.find(x => x.id === id);
+      return (m && m.number !== undefined && m.number !== null && String(m.number).trim() !== "") ? String(m.number).trim() : "";
+    }
 
     function ensureDefaultPositions(wData) {
       const unassigned = wData.going.filter(id => wData.teams[id] !== "A" && wData.teams[id] !== "B");
@@ -673,10 +678,11 @@
         node.style.left = pos.x + "%";
         node.style.top = pos.y + "%";
         const badgeColor = team === "A" ? "bg-blue-600 border-white" : "bg-rose-600 border-white";
-        const initials = name.split(" ").pop().slice(0, 2).toUpperCase();
+        const jerseyNum = getMemberNumber(id);
+        const badgeText = jerseyNum !== "" ? jerseyNum : name.split(" ").pop().slice(0, 2).toUpperCase();
         node.innerHTML = `
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold text-[11px] flex items-center justify-center shadow-md">${initials}</div>
-          <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${name}</span>
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full ${badgeColor} border-2 text-white font-extrabold ${jerseyNum !== "" ? "text-xs sm:text-sm" : "text-[11px]"} flex items-center justify-center shadow-md">${badgeText}</div>
+          <span class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-white text-[10px] font-bold whitespace-nowrap shadow">${jerseyNum !== "" ? "#" + jerseyNum + " " : ""}${name}</span>
         `;
 
         if (canEditPitch()) {
@@ -751,7 +757,7 @@
         const subBadge = isSub ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Dự bị</span>` : "";
         return `
         <li class="flex items-center justify-between ${isSub ? "bg-amber-50/60 border-amber-200" : "bg-slate-50 border-slate-100"} px-2.5 py-1.5 rounded-lg border">
-          <span class="font-semibold text-slate-800">${getMemberName(id)}${subBadge}</span>
+          <span class="font-semibold text-slate-800">${getMemberNumber(id) !== "" ? `<span class="inline-block min-w-[22px] text-center mr-1 px-1 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold">#${getMemberNumber(id)}</span>` : ""}${getMemberName(id)}${subBadge}</span>
           ${canEditPitch() ? `<button onclick="togglePlayerTeam('${id}')" class="text-[10px] font-bold text-emerald-700 hover:underline">${label}</button>` : ""}
         </li>
       `;
@@ -899,7 +905,7 @@
       document.getElementById("weeklyTableBody").innerHTML = state.members.map((m, idx) => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5 text-center text-slate-400 font-semibold">${idx + 1}</td>
-          <td class="px-4 py-2.5 font-semibold text-slate-800">${m.name}</td>
+          <td class="px-4 py-2.5 font-semibold text-slate-800">${(m.number !== undefined && String(m.number).trim() !== "") ? `<span class="inline-block min-w-[24px] text-center mr-1.5 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-extrabold">#${m.number}</span>` : ""}${m.name}</td>
           <td class="px-4 py-2.5 text-center">
             <input type="checkbox" class="w-4 h-4 accent-emerald-600 cursor-pointer" ${wData.going.includes(m.id) ? "checked" : ""} ${dis} onchange="toggleGoing('${m.id}')" />
           </td>
@@ -915,10 +921,24 @@
     function addMember() {
       if (currentRole !== "admin") return;
       const inp = document.getElementById("newMemberInput");
+      const numInp = document.getElementById("newMemberNumberInput");
       const name = inp.value.trim();
+      const number = numInp ? numInp.value.trim() : "";
       if (!name) return;
-      state.members.push({ id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000), name });
+      state.members.push({ id: "m" + Date.now() + "_" + Math.floor(Math.random() * 1000), name, number });
       inp.value = "";
+      if (numInp) numInp.value = "";
+      saveState();
+      renderAll();
+    }
+    function setMemberNumber(id) {
+      if (currentRole !== "admin") return;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      const current = m.number !== undefined ? String(m.number) : "";
+      const next = prompt(`Nhập số áo cho "${m.name}" (0-99, để trống để xóa số):`, current);
+      if (next === null) return;
+      m.number = next.trim();
       saveState();
       renderAll();
     }
@@ -991,17 +1011,28 @@
         document.getElementById("membersGrid").innerHTML = '<div class="col-span-full text-center text-sm text-slate-400 py-6 italic">Danh sách đang trống. Admin hãy nhấn "Thêm" hoặc "Thêm nhiều" để tạo danh sách mới.</div>';
         return;
       }
-      document.getElementById("membersGrid").innerHTML = state.members.map((m, idx) => `
+      document.getElementById("membersGrid").innerHTML = state.members.map((m, idx) => {
+        const hasNum = m.number !== undefined && m.number !== null && String(m.number).trim() !== "";
+        const numBadge = hasNum
+          ? `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-emerald-700 text-white text-xs font-extrabold mr-1.5">${m.number}</span>`
+          : `<span class="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-full bg-slate-200 text-slate-500 text-[10px] font-bold mr-1.5">--</span>`;
+        return `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50">
-          <span class="text-sm font-semibold text-slate-800 truncate"><span class="text-slate-400 mr-1.5">${idx+1}.</span>${m.name}</span>
+          <div class="flex items-center min-w-0">
+            <span class="text-xs text-slate-400 mr-1.5 shrink-0">${idx+1}.</span>
+            ${numBadge}
+            <span class="text-sm font-semibold text-slate-800 truncate">${m.name}</span>
+          </div>
           ${currentRole === "admin" ? `
             <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="setMemberNumber('${m.id}')" class="text-emerald-700 hover:text-emerald-900 text-xs font-bold">Số áo</button>
               <button onclick="editMember('${m.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-bold">Sửa</button>
               <button onclick="removeMember('${m.id}')" class="text-rose-500 hover:text-rose-700 text-xs font-bold">Xóa</button>
             </div>
           ` : ""}
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     // Settings & Export
